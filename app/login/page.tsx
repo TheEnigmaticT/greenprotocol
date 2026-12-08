@@ -1,5 +1,6 @@
 'use client'
 
+import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
 import { Suspense, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
@@ -20,7 +21,6 @@ function LoginForm() {
   const message = (() => {
     const msg = searchParams.get('message')
     if (msg === 'confirmed') return 'Email confirmed! You can now sign in.'
-    if (msg === 'reset') return 'Password reset successful. Sign in with your new password.'
     return null
   })()
 
@@ -146,6 +146,8 @@ function LoginForm() {
             {loading ? 'Loading...' : isSignUp ? 'Sign Up' : 'Sign In'}
           </button>
         </form>
+
+        {!isSignUp && <p className="text-center text-sm"><Link href="/forgot-password" className="underline" style={{ color: '#1C3822' }}>Forgot password?</Link></p>}
 
         <p className="text-center text-sm" style={{ color: '#78716C' }}>
           {isSignUp ? 'Already have an account?' : "Don't have an account?"}{' '}
