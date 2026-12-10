@@ -1,45 +1,54 @@
 #!/usr/bin/env python3
-"""Production-only quota compatibility/admission gate; transactional, not HTTP E2E.
+"""Production quota gate via a fixed, restricted rollback-check verifier.
 
-Uses only an explicitly supplied Management API credential. No CLI link, local
-keychain fallback, migrations, Environment approval bypass or credential output.
+No caller SQL, local credential fallback, or Environment approval bypass.
 """
 import json
 import os
-from pathlib import Path
 import sys
 import urllib.error
 import urllib.request
 
 PROJECT_REF = 'jjxvlofcnyiqrtvwccsq'
+RECEIPT = {
+    'project_ref': PROJECT_REF,
+    'check': 'registered_quota_admission',
+    'version': 1,
+    'result': 'quota_release_gate_passed',
+}
+
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
 
 
 def verify(project_ref: str, token: str) -> None:
     if project_ref != PROJECT_REF:
         raise RuntimeError('Explicit intended production project assertion failed')
     if not token.strip():
-        raise RuntimeError('SUPABASE_ACCESS_TOKEN is required for the production schema gate')
-    query = (Path(__file__).parent / 'sql/verify-production-quota.sql').read_text()
-    request = urllib.request.Request(
-        f'https://api.supabase.com/v1/projects/{PROJECT_REF}/database/query',
-        data=json.dumps({'query': query}).encode(),
-        headers={'Authorization': f'Bearer {token}', 'Content-Type': 'application/json'},
-        method='POST',
-    )
+        raise RuntimeError('QUOTA_VERIFIER_TOKEN is required for the production quota gate')
     try:
-        with urllib.request.urlopen(request, timeout=45) as response:
+        request = urllib.request.Request(
+            f'https://{PROJECT_REF}.supabase.co/functions/v1/release-quota-verifier',
+            data=b'{}',
+            headers={'Authorization': f'Bearer {token}', 'Content-Type': 'application/json'},
+            method='POST',
+        )
+        with urllib.request.build_opener(NoRedirect()).open(request, timeout=45) as response:
             receipt = json.loads(response.read())
-    except urllib.error.HTTPError as error:
-        raise RuntimeError(f'Production quota gate rejected by database/API (HTTP {error.code}); deployment blocked') from None
-    if receipt != [{'result': 'quota_release_gate_passed'}]:
+    except Exception:
+        # Do not echo transport exceptions, response bodies, headers or tokens.
+        raise RuntimeError('Production quota verifier request failed; deployment blocked') from None
+    if (type(receipt) is not dict or receipt != RECEIPT
+            or type(receipt.get('version')) is not int):
         raise RuntimeError('Production quota gate did not return the exact rollback-completed receipt')
 
 
 if __name__ == '__main__':
     try:
-        verify(os.environ.get('SUPABASE_PROJECT_REF', ''), os.environ.get('SUPABASE_ACCESS_TOKEN', ''))
+        verify(os.environ.get('SUPABASE_PROJECT_REF', ''), os.environ.get('QUOTA_VERIFIER_TOKEN', ''))
     except Exception as error:
-        # Never emit response bodies, request headers or credentials.
-        print(f'Production quota gate failed: {type(error).__name__}: {error}', file=sys.stderr)
+        print(f'Production quota gate failed: {error}', file=sys.stderr)
         raise SystemExit(1)
     print(f'PASS production={PROJECT_REF}: schema + limited registered admission, rolled back (not HTTP E2E)')
