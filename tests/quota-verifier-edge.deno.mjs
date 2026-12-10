@@ -4,7 +4,7 @@ const token='a'.repeat(64),key='test-service-key';
 const env={GCAI_QUOTA_VERIFIER_TOKEN:token,SUPABASE_URL:'https://jjxvlofcnyiqrtvwccsq.supabase.co',SUPABASE_SERVICE_ROLE_KEY:key};
 const request=(authorization='Bearer '+token,body='{}')=>new Request('https://edge.test',{method:'POST',headers:{Authorization:authorization,'Content-Type':'application/json'},body});
 Deno.test('authorized fixed operation forwards no caller SQL and returns exact receipt',async()=>{
- let called=0;const handler=createHandler(env,async(url,options)=>{called++;equal(url,env.SUPABASE_URL+'/rest/v1/rpc/gpc_verify_registered_quota_release');equal(options.body,'{}');equal(options.headers.apikey,key);return new Response(JSON.stringify('quota_release_gate_passed'))});
+ let called=0;const handler=createHandler(env,async(url,options)=>{called++;equal(url,env.SUPABASE_URL+'/rest/v1/rpc/gpc_verify_registered_quota_release');equal(options.body,'{}');equal(options.redirect,'error');equal(options.headers.apikey,key);return new Response(JSON.stringify('quota_release_gate_passed'))});
  const r=await handler(request());equal(r.status,200);equal(await r.json(),{project_ref:'jjxvlofcnyiqrtvwccsq',check:'registered_quota_admission',version:1,result:'quota_release_gate_passed'});equal(called,1);
 });
 Deno.test('missing wrong and malformed bearer tokens cannot reach database',async()=>{
