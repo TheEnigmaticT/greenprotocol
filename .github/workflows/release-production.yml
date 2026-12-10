@@ -58,6 +58,11 @@ jobs:
           set -o pipefail
           bash scripts/resolve-chemistry-image.sh | tee image.txt
           echo "image_digest=$(awk -F= '/^image_digest=/{print $2}' image.txt)" >> "$GITHUB_OUTPUT"
+      - name: Check destination production quota schema and limited admission (rollback, not HTTP E2E)
+        env:
+          SUPABASE_PROJECT_REF: jjxvlofcnyiqrtvwccsq
+          QUOTA_VERIFIER_TOKEN: ${{ secrets.QUOTA_VERIFIER_TOKEN }}
+        run: python scripts/verify-production-quota.py
       - name: Deploy the exact production commit
         env:
           DEPLOY_ENV: production

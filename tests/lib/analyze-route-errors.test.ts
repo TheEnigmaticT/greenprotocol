@@ -91,6 +91,22 @@ describe('analyze route error contract', () => {
     expect(JSON.stringify(body)).not.toContain('db.internal')
   })
 
+  it.each([
+    "Could not find the function public.gpc_reserve_registered_analysis_run(uuid,integer,text)",
+    'relation public.gpc_registered_analysis_quota_ledger does not exist',
+  ])('blocks normal limited-account admission on production schema mismatch: %s', async (message) => {
+    // Characterization of the existing route, not a live HTTP/database E2E.
+    mocks.reserveRun.mockResolvedValue({ data: null, error: { message } })
+    const response = await post(PROTOCOL)
+    expect(mocks.reserveRun).toHaveBeenCalledWith('gpc_reserve_registered_analysis_run', {
+      p_user_id: 'user-1', p_limit: 10, p_run_source: 'human',
+    })
+    expect(response.status).toBe(500)
+    expect(await response.json()).toMatchObject({ code: 'quota_unavailable' })
+    expect(mocks.analyzeProtocol).not.toHaveBeenCalled()
+    expect(mocks.analysesInsert).not.toHaveBeenCalled()
+  })
+
   it('rejects an over-long procedure before it reaches the model, with the limit and its length', async () => {
     const response = await post('x'.repeat(MAX_PROTOCOL_CHARS + 1))
     const body = await response.json()
