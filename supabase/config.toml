@@ -1,0 +1,8 @@
+project_id = "greenchemistry-quota-verifier"
+
+[functions.release-quota-verifier]
+enabled = true
+# This endpoint requires its own fixed-operation bearer token; it does not
+# accept end-user JWT authority. See handler.mjs authentication tests.
+verify_jwt = false
+entrypoint = "./functions/release-quota-verifier/index.ts"
