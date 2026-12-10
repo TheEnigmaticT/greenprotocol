@@ -30,7 +30,7 @@ export function createHandler(env,transport=fetch){
       if(!body||Array.isArray(body)||typeof body!=='object'||Object.keys(body).length!==0)return fail(400,'invalid_request');
       const response=await transport(`${env.SUPABASE_URL}/rest/v1/rpc/gpc_verify_registered_quota_release`,{
         method:'POST',headers:{apikey:env.SUPABASE_SERVICE_ROLE_KEY,Authorization:`Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`,'Content-Type':'application/json'},
-        body:'{}',signal:AbortSignal.timeout(20000),
+        body:'{}',redirect:'error',signal:AbortSignal.timeout(20000),
       });
       if(!response.ok||await response.json()!=='quota_release_gate_passed')return fail(503,'verification_failed');
       return Response.json({project_ref:PROJECT,check:'registered_quota_admission',version:1,result:'quota_release_gate_passed'},
