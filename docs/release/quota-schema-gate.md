@@ -1,4 +1,4 @@
-# Production quota release protection — candidate, not activated
+# Production quota release protection — verifier live, publication gates awaiting release
 
 ## Contract and scope
 
@@ -93,9 +93,16 @@ steps have readback evidence, this remains a **candidate, not activated**.
 
 GitHub production Environment retains its named required reviewer and protected
 branch policy. Production branch required checks include `release-contract`.
-Opening a production-target PR runs `release-candidate.yml`, which builds and
-deploys staging even for a draft. Therefore this work is local committed only;
-no unapproved staging deployment was triggered by opening such a PR.
+PR #60 intentionally starts the existing staging candidate validation. The protected
+production release remains a separate transition; no approval is supplied by this document.
+
+### Live verifier acceptance
+
+- Production migration `20261210010000` applied atomically with exact source recorded; existing migration-ledger rows unchanged. Readback verified service-only grants and the source SHA-256.
+- Edge function `release-quota-verifier` version 1 is ACTIVE, with `verify_jwt=false` and its own mandatory opaque-token authentication. The database service credential remains within the Edge runtime.
+- A fresh 256-bit verifier token was provisioned and read back in production-only Vercel and GitHub Production settings; no Management API credential was installed in either environment.
+- Live unauthorized request returned 401; authenticated caller SQL was rejected with 400; the fixed operation returned the exact expected 200 receipt. Both actual Python and Node release clients passed against the live endpoint. Fixture absence was read back.
+- These checks establish a working restricted verifier, not yet activation of the repository build/deploy gates. That requires PR #60 passing and completing the protected publication path.
 
 ## Scope boundary
 
