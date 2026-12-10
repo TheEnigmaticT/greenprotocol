@@ -13,6 +13,7 @@ function LoginForm() {
   const [name, setName] = useState('')
   const [isSignUp, setIsSignUp] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [invalidCredentials, setInvalidCredentials] = useState(false)
   const [loading, setLoading] = useState(false)
   const searchParams = useSearchParams()
   const returnTo = safeReturnTo(searchParams.get('next'), NEW_ANALYSIS_HREF)
@@ -35,6 +36,7 @@ function LoginForm() {
     e.preventDefault()
     setLoading(true)
     setError(null)
+    setInvalidCredentials(false)
 
     try {
       if (isSignUp) {
@@ -54,6 +56,7 @@ function LoginForm() {
 
       const { error } = await supabase.auth.signInWithPassword({ email, password })
       if (error) {
+        setInvalidCredentials(error.code === 'invalid_credentials')
         setError(error.message)
         return
       }
@@ -126,6 +129,7 @@ function LoginForm() {
 
           {(error || searchError) && (
             <div
+              role="alert"
               className="p-3 rounded-lg text-sm"
               style={{
                 background: (error || searchError || '').includes('Check your email') ? '#F0FDF4' : '#FEF2F2',
@@ -133,7 +137,9 @@ function LoginForm() {
                 border: `1px solid ${(error || searchError || '').includes('Check your email') ? '#BBF7D0' : '#FECACA'}`,
               }}
             >
-              {error || searchError}
+              {invalidCredentials && !isSignUp ? (
+                <>Invalid credentials. Retry or <Link href="/forgot-password" className="underline font-semibold">reset your password</Link>.</>
+              ) : (error || searchError)}
             </div>
           )}
 
@@ -152,7 +158,7 @@ function LoginForm() {
         <p className="text-center text-sm" style={{ color: '#78716C' }}>
           {isSignUp ? 'Already have an account?' : "Don't have an account?"}{' '}
           <button
-            onClick={() => { setIsSignUp(!isSignUp); setError(null) }}
+            onClick={() => { setIsSignUp(!isSignUp); setError(null); setInvalidCredentials(false) }}
             className="underline cursor-pointer font-semibold"
             style={{ color: '#1C3822', textDecorationColor: '#ECB815' }}
           >
