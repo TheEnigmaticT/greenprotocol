@@ -5,6 +5,7 @@ import { QWEN_MODEL, callQwen } from '@/lib/qwen-adapter'
 import { AnalysisResult, AnalysisStep, Recommendation, ProgressEvent, DeterministicScores, EnrichedChemical, WasteAnalysis, type UnresolvedMaterialDetail, type LiteratureEvidenceMatch, type EvidenceBackedCandidate } from '@/lib/types'
 import { buildEvidenceBackedCandidates, buildHypothesisRecommendation, evidenceCandidateKey, isPhraseableDisposition, isEligibleToReviseProcedure } from '@/lib/recommendation-candidates'
 import { applyAcsGciprRecommendations } from '@/lib/acs-gcipr'
+import { recoverAncillaryRinses } from '@/lib/ancillary-rinses'
 import { buildHazardWarnings } from '@/lib/hazard-warnings'
 import { normalizeParsedMaterials } from '@/lib/material-names'
 import { batchConvert, scoreProtocol, isServiceAvailable } from '@/lib/chemistry-service'
@@ -975,6 +976,8 @@ export async function analyzeProtocol(
     protocolTitle: parsed.protocolTitle,
     chemistrySubdomain: parsed.chemistrySubdomain,
     steps: parsed.steps,
+    // Ancillary source evidence stays outside scoring, candidates and assembly.
+    ancillaryObservations: recoverAncillaryRinses(protocolText, parsed.steps),
     recommendations: finalRecommendations,
     ...(parsed.inputWarnings !== undefined ? { inputWarnings: parsed.inputWarnings } : {}),
     revisedProtocol: assembled.revisedProtocol,

@@ -7,8 +7,11 @@ petroleum score poorly; bio-derived chemicals score well.
 Score: 0 (all renewable) to 10 (all petroleum-derived)
 """
 
+import math
+
 from scoring.input_honesty import (
     MASS_PROVENANCE,
+    mass_bounds,
     missing_mass_inputs,
     unavailable_score,
 )
@@ -62,6 +65,43 @@ def is_renewable(name: str) -> bool:
     return name.lower().strip() in RENEWABLE_CHEMICALS
 
 
+def renewable_percent_bounds(chemicals: list[ChemicalInput]) -> dict:
+    """Tight bounds under the existing table classification, not origin evidence.
+
+    R/(R+N) increases with renewable mass and decreases with other mass; using
+    matching endpoints for numerator and denominator avoids an invalid interval
+    division. Unknown masses/identities cannot establish a whole-input metric.
+    """
+    classified = []
+    for chemical in chemicals:
+        bound = mass_bounds(chemical)
+        if bound is None or chemical.reference_status in {
+            "candidate", "substance", "indefinite", "unavailable", "queued",
+            "terminal_not_found", "solution",
+        }:
+            return {}
+        renewable = is_renewable(preferred_identity_name(chemical.reference_name or chemical.name))
+        classified.append((bound, renewable))
+    if not classified:
+        return {}
+    # Scale each extremum independently: scaling every bound by the largest
+    # upper bound could underflow all terms of the lower-bound denominator.
+    extrema = []
+    for renewable_endpoint, other_endpoint in ((0, 1), (1, 0)):
+        renewable_masses = [bound[renewable_endpoint] for bound, renewable in classified if renewable]
+        other_masses = [bound[other_endpoint] for bound, renewable in classified if not renewable]
+        scale = max(renewable_masses + other_masses)
+        r = math.fsum(mass / scale for mass in renewable_masses)
+        n = math.fsum(mass / scale for mass in other_masses)
+        extrema.append(100 * (r / (r + n)))
+    return {"renewable_percent": {
+        "min": extrema[0],
+        "max": extrema[1],
+        "unit": "%",
+        "basis": "renewable_db classification; independent declared mass intervals",
+    }}
+
+
 def score_p7(chemicals: list[ChemicalInput]) -> PrincipleScore:
     """Score Principle 7: Use of Renewable Feedstocks.
 
@@ -88,13 +128,16 @@ def score_p7(chemicals: list[ChemicalInput]) -> PrincipleScore:
     # scoring and surface the missing inputs explicitly.
     missing_mass = missing_mass_inputs(scoreable)
     if missing_mass:
+        bounds = renewable_percent_bounds(scoreable)
         return unavailable_score(
+            evaluated_chemicals=scoreable,
             principle_number=7,
             principle_name="Use of Renewable Feedstocks",
             missing_inputs=missing_mass,
             provenance=MASS_PROVENANCE,
             data_sources=["renewable_db"],
             details={
+                **({"metric_bounds": bounds} if bounds else {}),
                 "_summary": (
                     "Renewable feedstock fraction unavailable — one or more "
                     "evaluated chemicals lack a declared finite positive "
