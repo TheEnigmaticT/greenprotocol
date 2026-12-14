@@ -12,6 +12,9 @@ const REASONS: Array<[RegExp, string]> = [
  * internal steps.
  */
 export function describeUnavailableScore(details: Record<string, unknown> | undefined): string {
+  if (details?.reason_code === 'no_demonstrated_synthesis') {
+    return 'The steps do not establish a synthetic route, so we cannot assess whether unnecessary derivatives were used. No penalty was assigned.'
+  }
   const raw = typeof details?.error === 'string' ? details.error : ''
   for (const [pattern, reason] of REASONS) {
     if (pattern.test(raw)) return reason

@@ -107,7 +107,15 @@ export interface Recommendation {
   cardKind?: 'swap' | 'warning'
 }
 
+/** Source-only cleanup evidence. Never inventory, scoring input, or an intervention. */
+export interface AncillaryObservation {
+  kind: 'water-rinse'
+  repetition: 3
+  source: { quote: string; start: number; end: number }
+}
+
 export interface AnalysisResult {
+  ancillaryObservations?: AncillaryObservation[]
   protocolTitle: string
   chemistrySubdomain: string
   steps: AnalysisStep[]

@@ -39,9 +39,13 @@ export function opportunities(analysis: AnalysisResult): Opportunity[] {
     const amount = volume.test(raw) && raw.length < 40 ? raw : 'volume unclear'
     washes.set(step.stepNumber, `Step ${step.stepNumber}: ${amount}`)
   }
-  if (washes.size > 1) {
+  const ancillary = analysis.ancillaryObservations?.filter(item => item.kind === 'water-rinse' && item.repetition === 3) ?? []
+  if (washes.size > 1 || ancillary.length > 0) {
+    const observations = []
+    if (washes.size > 1) observations.push(`Water washes or rinses: ${[...washes.values()].slice(0, 4).join('; ')}${washes.size > 4 ? ' (first four shown)' : ''}.`)
+    if (ancillary.length > 0) observations.push(`Ancillary cleanup instruction: “${ancillary[0].source.quote}” Rinse volume not specified in this observation; no water total calculated.`)
     cards.push({ topic: 'Water', principle: 1,
-      observation: `Water washes or rinses: ${[...washes.values()].slice(0, 4).join('; ')}${washes.size > 4 ? ' (first four shown)' : ''}.`,
+      observation: observations.join(' '),
       question: 'How much fresh water do these washes require, and what determines the rinse endpoint?',
     })
   }
