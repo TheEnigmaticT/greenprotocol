@@ -8,6 +8,11 @@ INSTRUCTIONS:
 - Give the protocol a brief descriptive title
 - Identify the chemistry subdomain
 
+EXTRACTION SAFEGUARDS (override conflicting name/conversion instructions):
+- Include every explicitly mentioned rinse or wash liquid, including unquantified RODI, RODI water, and RO/DI water; keep its original name exactly as written, never expand it to an assumed identity or omit it as incidental. A rinse-only liquid has role "workup"; when processUse is supplied, use "wash". Keep an absent quantity empty and numeric quantities null; do not infer a volume or copy an earlier amount.
+- Exclude filter equipment (syringe filters, membrane filters, filter paper, Buchner funnels, glass frits) from chemicals; retain apparatus details only in the step description. PTFE, nylon, or cellulose in an equipment label is construction material, not a separately added chemical. Keep explicitly added filtration aids such as Celite, silica gel, and activated carbon as chemicals rather than excluding all filtration-related materials.
+- Do not invent source evidence, source quotes, citations, page numbers, or text spans. Any source quotation must be copied verbatim from the supplied source text; if unavailable, leave it absent. Do not present a generated step description as source evidence. Return only the requested schema fields, not new evidence fields.
+
 Return ONLY valid JSON (no markdown fences, no extra text) with this exact structure:
 
 {

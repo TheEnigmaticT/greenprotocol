@@ -36,6 +36,8 @@ CHEMICAL_SYNONYMS: dict[str, str] = {
     "h2o": "Water",
     "deionized water": "Water",
     "di water": "Water",
+    "rodi water": "Water",
+    "ro/di water": "Water",
     "milli-q water": "Water",
     "cyrene": "Dihydrolevoglucosenone",
     "nbp": "N-Butylpyrrolidinone",

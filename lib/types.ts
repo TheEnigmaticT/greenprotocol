@@ -229,6 +229,10 @@ export interface DeterministicScores {
 }
 
 export interface EnrichedChemical extends ParsedChemical {
+  cas?: string | null
+  substance_ids?: number[]
+  /** Supplier screening context only, not scored. */
+  material_evidence?: string[]
   occurrenceId?: string
   stepNumber?: number
   reference_status?: string
@@ -259,12 +263,17 @@ export interface ChemistryDataStatus {
 }
 
 export type UnresolvedMaterialReason =
+  | 'substance'         // validated material identity, not a single compound
+  | 'candidate'         // unconfirmed material identity
   | 'not_recognized'    // reference lookup found no chemical with this name
   | 'reference_missing' // lookup finished but no usable reference record was returned
   | 'provider_error'    // lookup failed or is queued for retry; usually temporary
   | 'indefinite'        // mixture or undefined composition; cannot be one chemical
 
 export interface UnresolvedMaterialDetail {
+  cas?: string | null
+  substance_ids?: number[]
+  material_evidence?: string[]
   name: string
   reason: UnresolvedMaterialReason
   stepNumber?: number

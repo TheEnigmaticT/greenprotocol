@@ -5,9 +5,24 @@ import {
 } from '@/lib/prompts/parse'
 
 describe('parse prompt input-authority rules', () => {
-  it('keeps the legacy parse prompt intact (no candidate-only instructions)', () => {
-    // The non-candidate prompt remains the historical baseline; candidate-only
-    // rules are layered on via CANDIDATE_PARSE_SYSTEM_PROMPT.
+  it.each([PARSE_SYSTEM_PROMPT, CANDIDATE_PARSE_SYSTEM_PROMPT])('preserves rinse mentions and excludes apparatus in each extraction prompt', prompt => {
+    expect(prompt).toMatch(/RODI/)
+    expect(prompt).toMatch(/RO\/DI/)
+    expect(prompt).toMatch(/original name/i)
+    expect(prompt).toMatch(/rinse.*workup/i)
+    expect(prompt).toMatch(/exclude.*filter.*equipment/i)
+    expect(prompt).toMatch(/filtration aids.*Celite/i)
+  })
+
+  it.each([PARSE_SYSTEM_PROMPT, CANDIDATE_PARSE_SYSTEM_PROMPT])('forbids fabricated source evidence in each extraction prompt', prompt => {
+    expect(prompt).toMatch(/do not invent.*source (?:evidence|quotes)/i)
+    expect(prompt).toMatch(/verbatim.*source text/i)
+    expect(prompt).toMatch(/not.*step description.*source evidence/i)
+  })
+
+  it('keeps candidate-only input-authority rules out of the shared parse prompt', () => {
+    // Shared extraction safeguards apply to both transports; candidate-only
+    // formulation and conversion rules remain layered on separately.
     expect(PARSE_SYSTEM_PROMPT).not.toMatch(/INPUT-AUTHORITY/i)
     expect(PARSE_SYSTEM_PROMPT).toMatch(/Return ONLY valid JSON/)
   })

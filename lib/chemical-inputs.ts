@@ -19,6 +19,8 @@ function solutionVolume(name: string, quantity: string, description: string): bo
  */
 export function classifyUnresolvedReason(conversion: ConvertResult | undefined): UnresolvedMaterialReason | null {
   if (!conversion || conversion.data_source === 'error') return 'provider_error'
+  if (conversion.reference_status === 'substance' && conversion.data_source === 'pubchem_substance') return 'substance'
+  if (conversion.reference_status === 'candidate' || conversion.reference_status === 'substance' || conversion.data_source === 'substance_candidate' || conversion.data_source === 'pubchem_substance') return 'candidate'
   if (conversion.data_source === 'indefinite') return 'indefinite'
   if (conversion.reference_status === 'queued') return 'provider_error'
   if (conversion.reference_status === 'terminal_not_found') return 'not_recognized'
@@ -54,23 +56,34 @@ export function prepareChemicalInputs(steps: AnalysisStep[], batch: BatchResult 
     const reason = solutionVolume(chemical.name, quantity, step.description)
       ? 'indefinite' : classifyUnresolvedReason(conversion)
     const indefinite = reason === 'indefinite'
+    const substanceOnly = reason === 'substance' || reason === 'candidate'
     const unavailable = reason !== null && !indefinite
     if (indefinite) indefiniteChemicals.add(chemical.name)
     else if (unavailable) unresolvedChemicals.add(chemical.name)
-    if (reason) unresolvedDetails.push({ name: chemical.name, reason, stepNumber: step.stepNumber, role: chemical.role })
-    const referenceStatus = indefinite ? 'indefinite' : unavailable ? conversion?.reference_status ?? 'unavailable' : 'available'
-    const kg = quantity && !indefinite ? positive(conversion?.quantity_kg) : null
-    const mol = quantity && !indefinite ? positive(conversion?.quantity_mol) : null
+    const materialContext = substanceOnly ? {
+      cas: conversion?.cas,
+      substance_ids: conversion?.substance_ids,
+      material_evidence: conversion?.material_evidence,
+    } : {}
+    if (reason) unresolvedDetails.push({ name: chemical.name, reason, stepNumber: step.stepNumber, role: chemical.role, ...materialContext })
+    const referenceStatus = substanceOnly ? reason : indefinite ? 'indefinite' : unavailable ? conversion?.reference_status ?? 'unavailable' : 'available'
+    // Material records cannot supply a neat-compound density or molar amount.
+    const measuredMass = /^\s*\d+(?:\.\d+)?\s*(?:kg|g|mg|[µμu]g)\s*$/i.test(quantity)
+    const kg = quantity && !indefinite && (!substanceOnly || measuredMass) ? positive(conversion?.quantity_kg) ?? (substanceOnly && positive(conversion?.quantity_g) !== null ? conversion!.quantity_g! / 1000 : null) : null
+    const mol = quantity && !indefinite && !substanceOnly ? positive(conversion?.quantity_mol) : null
     // Model-supplied converted masses are not a fallback for missing conversion.
     chemical.quantityKg = kg
     const smiles = !indefinite && !unavailable ? conversion?.smiles ?? null : null
     const mw = !indefinite && !unavailable ? positive(conversion?.molecular_weight) : null
     enrichedChemicals.push({
       ...chemical, occurrenceId, stepNumber: step.stepNumber,
+      cas: conversion?.cas,
+      substance_ids: conversion?.substance_ids,
+      material_evidence: conversion?.material_evidence,
       molecular_weight: mw ?? undefined,
-      density_g_per_ml: positive(conversion?.density_g_per_ml) ?? undefined,
+      density_g_per_ml: substanceOnly ? undefined : positive(conversion?.density_g_per_ml) ?? undefined,
       smiles: smiles ?? undefined,
-      molecular_formula: conversion?.molecular_formula ?? undefined,
+      molecular_formula: substanceOnly ? undefined : conversion?.molecular_formula ?? undefined,
       ghs_hazards: conversion?.ghs_hazards ?? [],
       green_alternatives: conversion?.green_alternatives ?? [],
       citations: conversion?.citations ?? [],

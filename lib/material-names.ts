@@ -78,6 +78,8 @@ export function isGenericProductPhrase(name: string, role: string): boolean {
 
 function splitMixture(chemical: ParsedChemical): ParsedChemical[] {
   const name = chemical.name
+  // RO/DI denotes one water grade, not two mixture components. Keep the source label.
+  if (/^RO\s*\/\s*DI(?:\s+water)?$/i.test(name)) return [chemical]
   if (/[0-9:]/.test(name)) return [chemical]
   // Keep stereo labels intact: L-(+)-tartaric acid is not a mixture.
   if (/\([+\-±]\)/.test(name)) return [chemical]
@@ -93,11 +95,16 @@ function splitMixture(chemical: ParsedChemical): ParsedChemical[] {
   }))
 }
 
+// Match apparatus labels, not bare construction materials or added filtration aids.
+function isFilterEquipment(name: string): boolean {
+  return /\b(?:filters?|filter\s+(?:papers?|membranes?|cartridges?)|b[uü]chner\s+funnels?|glass\s+frits?)\s*$/i.test(name.trim())
+}
+
 export function normalizeParsedMaterials(steps: AnalysisStep[]): AnalysisStep[] {
   return steps.map(step => ({
     ...step,
     chemicals: step.chemicals.flatMap(chemical => {
-      if (isTestMaterial(chemical.name)) return []
+      if (isTestMaterial(chemical.name) || isFilterEquipment(chemical.name)) return []
       if (isGenericProductPhrase(chemical.name, chemical.role)) return []
       const cleaned = { ...chemical, name: cleanChemicalName(chemical.name) }
       return splitMixture(cleaned).filter(item =>

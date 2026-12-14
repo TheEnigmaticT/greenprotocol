@@ -44,7 +44,21 @@ def test_worker_reschedules_retryable_failure(monkeypatch):
     asyncio.run(scenario())
 
 
+def test_worker_checks_substances_before_terminal(monkeypatch):
+    from unittest.mock import AsyncMock
+    import pubchem
+    store = FakeStore()
+    monkeypatch.setattr(recovery_worker, 'lookup_chemical', AsyncMock(return_value=None))
+    monkeypatch.setattr(recovery_worker, 'get_last_lookup_failure', lambda: {'status': 'terminal_not_found'})
+    monkeypatch.setattr(pubchem, 'lookup_substance', AsyncMock(return_value={
+        '_data_source': 'pubchem_substance', 'substance_ids': [3]}))
+    assert asyncio.run(recovery_worker.run_once(store, 'worker'))['resolved'] == 1
+
+
 def test_worker_marks_confirmed_absence_terminal(monkeypatch):
+    from unittest.mock import AsyncMock
+    import pubchem
+    monkeypatch.setattr(pubchem, 'lookup_substance', AsyncMock(return_value=None))
     async def scenario():
         store = FakeStore()
         async def lookup(name):

@@ -83,6 +83,39 @@ async def fetch_pubchem_json(url: str, label: str) -> dict | None:
     return None
 
 
+async def _substance_ids(term: str) -> set[int] | None:
+    url = f"{PUBCHEM_BASE}/substance/name/{quote(term.strip(), safe='')}/sids/JSON"
+    data = await fetch_pubchem_json(url, 'substance')
+    if data is None:
+        return set() if (get_last_lookup_failure() or {}).get('status') == 'terminal_not_found' else None
+    ids = data['IdentifierList']['SID']
+    if not isinstance(ids, list) or not ids or not all(type(i) is int and i > 0 for i in ids):
+        raise ValueError('Invalid PubChem SID response')
+    return set(ids)
+
+
+async def lookup_substance(name: str) -> dict | None:
+    """A depositor hit is not a structure, a product match or a hazard determination."""
+    from cas_lookup import get_cas
+    cas = '30525-89-4' if name.strip().casefold() == 'paraformaldehyde' else get_cas(name)
+    try:
+        by_name = await _substance_ids(name)
+        if by_name is None:
+            return None
+        by_cas = await _substance_ids(cas) if cas and name.strip() != cas else set()
+        if by_cas is None:
+            return None
+    except (KeyError, TypeError, ValueError, httpx.HTTPError):
+        _last_lookup_failure.set({'status': 'retryable', 'error_code': 'invalid_response'})
+        return None
+    overlap = by_name & by_cas
+    if overlap:
+        return {'_data_source': 'pubchem_substance', 'substance_ids': sorted(overlap)[:50], 'cas': cas}
+    if by_name or by_cas:
+        return {'_data_source': 'substance_candidate', 'substance_ids': sorted(by_name or by_cas)[:50]}
+    return None
+
+
 async def lookup_properties(name: str) -> dict | None:
     """Look up MW, formula, SMILES for a chemical by name."""
     encoded_name = quote(name.strip(), safe="")
@@ -148,6 +181,7 @@ async def lookup_density(cid: int) -> float | None:
 
 async def lookup_chemical(name: str) -> dict | None:
     """Full lookup: properties + density (PubChem experimental, then RDKit estimate)."""
+    _last_lookup_failure.set(None)
     props = await lookup_properties(name)
     if not props:
         local = lookup_local_properties(name)

@@ -6,7 +6,7 @@ from models import ConvertResponse
 from parser import parse_quantity
 from chem21 import get_vetted_evidence
 from ghs import last_ghs_status, lookup_hcodes_with_details
-from pubchem import lookup_chemical, get_last_lookup_failure
+from pubchem import lookup_chemical, get_last_lookup_failure, lookup_substance
 from cas_lookup import get_cas
 from identity import resolve_cached_identity, split_combined_alias_labels
 from synonyms import resolve_synonym  # compatibility import for existing callers
@@ -34,6 +34,8 @@ _RATIO_IN_NAME = re.compile(r"\d+\s*:\s*\d+")
 
 def is_indefinite_material(name: str) -> bool:
     key = name.lower().strip()
+    if re.fullmatch(r"(?:\d+(?:\.\d+)?\s*[x×]\s*)?(?:pbs|phosphate[ -]buffered saline)(?:[, ]+ph\s*\d+(?:\.\d+)?)?", key):
+        return True
     if key in INDEFINITE_CHEMICALS:
         return True
     if re.search(r"\bdiazonium\b", key) and not _IDENTIFIABLE_DIAZONIUM.search(key):
@@ -124,6 +126,8 @@ async def convert(chemical_name: str, quantity: str) -> ConvertResponse:
         cached_data = await get_reference_store().get_cache(resolved_name)
         if cached_data:
             cache.put(resolved_name, cached_data)
+    if cached_data and cached_data.get('_data_source') == 'pubchem_substance':
+        return _substance_response(cached_data, chemical_name, resolved_name, quantity, True)
     if cached_data:
         # Re-fetch evidence even for cached if it's missing (migration support).
         # An empty hazard list is only final after a confirmed read.
@@ -169,6 +173,14 @@ async def convert(chemical_name: str, quantity: str) -> ConvertResponse:
             cached=False, warnings=warnings,
         )
 
+    if (get_last_lookup_failure() or {}).get('status') == 'terminal_not_found':
+        record = await lookup_substance(resolved_name)
+        if record:
+            if record['_data_source'] == 'pubchem_substance':
+                cache.put(resolved_name, record)
+                await get_reference_store().upsert_cache(resolved_name, record)
+            return _substance_response(record, chemical_name, resolved_name, quantity, False)
+
     failure = get_last_lookup_failure() or {"status": "retryable", "error_code": "network"}
     failure_status = failure.get("status")
     if failure_status == "terminal_not_found":
@@ -181,12 +193,27 @@ async def convert(chemical_name: str, quantity: str) -> ConvertResponse:
     else:
         reference_status = "unavailable"
 
-    warnings.append(f"Chemical '{resolved_name}' not found in PubChem")
+    warnings.append(f"No PubChem match for '{resolved_name}'" if reference_status == 'terminal_not_found'
+                    else f"Reference lookup incomplete for '{resolved_name}'")
     return _build_response(
         {}, chemical_name, resolved_name, quantity,
         data_source="not_found", cached=False, warnings=warnings,
         reference_status=reference_status, reference_queued=reference_status == "queued",
     )
+
+
+def _substance_response(record: dict, original: str, name: str, quantity: str, cached: bool) -> ConvertResponse:
+    matched = record['_data_source'] == 'pubchem_substance'
+    message = 'Material identified; no single compound properties.' if matched else 'Possible substance match; verify identity.'
+    result = _build_response({}, original, name, quantity, record['_data_source'], cached,
+                             [message], reference_status='substance' if matched else 'candidate')
+    result.substance_ids = record['substance_ids']
+    result.cas = record.get('cas') if matched else None
+    if result.cas:
+        from material_evidence import material_evidence
+        canonical = 'Paraformaldehyde' if name.strip().casefold() == 'paraformaldehyde' else name
+        result.material_evidence = material_evidence(canonical, result.cas)
+    return result
 
 
 def _build_response(

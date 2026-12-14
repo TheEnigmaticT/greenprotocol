@@ -16,6 +16,22 @@ function step(chemicals: ParsedChemical[]): AnalysisStep[] {
 }
 
 describe('material names', () => {
+  it.each(['RODI', 'RODI water', 'RO/DI water'])('preserves the original rinse name %s as one occurrence', name => {
+    const rinse = { ...chem(name, 'workup'), processUse: 'wash' as const }
+    expect(normalizeParsedMaterials(step([rinse]))[0].chemicals).toEqual([rinse])
+  })
+
+  it('excludes filter equipment rather than treating its construction material as a chemical', () => {
+    const equipment = ['0.22 µm PTFE syringe filter', 'nylon membrane filter', 'filter paper', 'Buchner funnel', 'glass frit']
+    expect(normalizeParsedMaterials(step(equipment.map(name => chem(name, 'other'))))[0].chemicals).toEqual([])
+  })
+
+  it('retains explicitly added filtration aids and chemicals with filter-like names', () => {
+    const materials = ['Celite', 'silica gel', 'activated carbon', 'PTFE', 'nylon', 'filter aid', 'membrane protein']
+    const chemicals = materials.map(name => chem(name))
+    expect(normalizeParsedMaterials(step(chemicals))[0].chemicals).toEqual(chemicals)
+  })
+
   it('strips procedure adjectives and expands lab shorthand', () => {
     expect(cleanChemicalName('cold distilled water')).toBe('water')
     expect(cleanChemicalName('conc. HCl')).toBe('hydrochloric acid')

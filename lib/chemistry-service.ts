@@ -11,6 +11,10 @@ interface ConvertResult {
   input_quantity?: string
   reference_status?: string
   reference_queued?: boolean
+  cas?: string | null
+  substance_ids?: number[]
+  /** Supplier screening context only; never scoring evidence. */
+  material_evidence?: string[]
   smiles: string | null
   molecular_formula: string | null
   molecular_weight: number | null

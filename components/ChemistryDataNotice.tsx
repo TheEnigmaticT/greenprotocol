@@ -46,7 +46,28 @@ export default function ChemistryDataNotice({ status, analysisId, onProcedurePro
                 <p>{copy.lead}</p>
                 <ul className="mt-1 list-disc pl-5 font-[family-name:var(--font-mono)] text-[13px]">
                   {group.materials.map(material => (
-                    <li key={material.name}>{describeMaterial(material)}</li>
+                    <li key={material.name}>
+                      {describeMaterial(material)}
+                      {material.cas && <span> · CAS: {material.cas}</span>}
+                      {!!material.substance_ids?.length && <details>
+                        <summary>PubChem substance records ({material.substance_ids.length})</summary>
+                        {material.substance_ids.filter(id => Number.isSafeInteger(id) && id > 0).map(id => (
+                        <span key={id}> · <a href={`https://pubchem.ncbi.nlm.nih.gov/substance/${id}`} target="_blank" rel="noopener noreferrer" className="underline">PubChem SID {id}{group.reason === 'candidate' ? ' (unconfirmed)' : ''}</a></span>
+                        ))}
+                      </details>}
+                      {!!material.material_evidence?.length && (
+                        <div className="mt-1">
+                          <p>Supplier screening notes (not scored)</p>
+                          <ul className="list-disc pl-5">
+                            {material.material_evidence.map((note, index) => (
+                              <li key={index}>{note.split(/(https?:\/\/[^\s<>]+)/g).map((part, partIndex) => /^https?:\/\//.test(part)
+                                ? <a key={partIndex} href={part} target="_blank" rel="noopener noreferrer" className="underline">{part}</a>
+                                : part)}</li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+                    </li>
                   ))}
                 </ul>
                 <p className="mt-1">{copy.consequence}</p>
