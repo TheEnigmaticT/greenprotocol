@@ -38,6 +38,7 @@ Score: 0 (100% ideal, no concessions) to 10 (0% ideal, all concessions)
 """
 
 from scoring.models import PrincipleScore, ScoreProvenance
+from scoring.preparation_applicability import is_non_synthetic_preparation
 from llm_client import call_llm
 import json
 import re
@@ -139,6 +140,23 @@ async def score_p8(
             details={"error": "Protocol text required for step classification"},
             confidence=ScoreProvenance.UNAVAILABLE,
             data_sources=[],
+        )
+
+    if is_non_synthetic_preparation(steps, protocol_text):
+        return PrincipleScore(
+            principle_number=8,
+            principle_name="Reduce Derivatives (Baran Ideality)",
+            score=-1.0, normalized=-1.0,
+            applicability="not_applicable",
+            confidence=ScoreProvenance.CALCULATED,
+            details={
+                "reason_code": "non_synthetic_preparation",
+                "reasoning": "Only supported aqueous solution/buffer preparation operations and materials were identified. Baran synthetic ideality does not apply; no penalty is assigned.",
+                "methodology": "baran_ideality",
+                "applicability_method": "conservative_preparation_guard_v1",
+                "llm_called": False,
+            },
+            data_sources=["protocol_steps", "protocol_text"],
         )
 
     classifications, metadata = await _classify_steps(steps, protocol_text)

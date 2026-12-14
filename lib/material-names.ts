@@ -97,21 +97,42 @@ function splitMixture(chemical: ParsedChemical): ParsedChemical[] {
 
 // Match apparatus labels, not bare construction materials or added filtration aids.
 function isFilterEquipment(name: string): boolean {
-  return /\b(?:filters?|filter\s+(?:papers?|membranes?|cartridges?)|b[uü]chner\s+funnels?|glass\s+frits?)\s*$/i.test(name.trim())
+  return /\b(?:filters?|filter\s+(?:papers?|membranes?|cartridges?)|b[uü]chner\s+funnels?|glass\s+frits?)(?:\s+Corning)?\s*$/i.test(name.trim())
 }
 
+// Deliberately narrow: explicit reservation followed by an unambiguous return.
+// No quantity inference, general solvent accounting, or deletion of mixed additions.
+const WATER_NAME = String.raw`(?:water|RO(?:\s*\/\s*)?DI(?:\s+water)?)`
+const WATER_MATERIAL = new RegExp(`^${WATER_NAME}$`, 'i')
+const RESERVED_WATER = new RegExp(String.raw`^(?:reserve|remove)\s+(?:\d+(?:\.\d+)?\s*(?:mL|L|g|kg)\s+(?:of\s+)?)?${WATER_NAME}(?:\s+from\s+(?:the\s+)?(?:glass\s+E\.\s+Flask|flask|vessel))?(?:\s+and\s+(?:reserve\s+it|set\s+it\s+aside|save\s+for\s+later))?[.!]?$`, 'i')
+const RETURNED_WATER = new RegExp(String.raw`^(?:return\s+(?:the\s+)?(?:reserved|removed)\s+${WATER_NAME}|add\s+(?:the\s+)?(?:reserved|removed)\s+${WATER_NAME}\s+back)(?:\s+to\s+(?:the\s+)?(?:flask|vessel|mixture))?[.!]?$`, 'i')
+const RESTORED_WATER = new RegExp(String.raw`^Bring\s+(?:volume\s+back\s+to\s+mark|solution\s+volume\s+to\s+(?:the\s+)?\d+(?:\.\d+)?\s*(?:mL|L)\s+mark\s+from\s+step\s+#\d+)\s+by\s+adding\s+${WATER_NAME}\s+saved\s+from\s+step\s+#(\d+)[.!]?$`, 'i')
+
 export function normalizeParsedMaterials(steps: AnalysisStep[]): AnalysisStep[] {
-  return steps.map(step => ({
-    ...step,
-    chemicals: step.chemicals.flatMap(chemical => {
-      if (isTestMaterial(chemical.name) || isFilterEquipment(chemical.name)) return []
-      if (isGenericProductPhrase(chemical.name, chemical.role)) return []
-      const cleaned = { ...chemical, name: cleanChemicalName(chemical.name) }
-      return splitMixture(cleaned).filter(item =>
-        item.name
-        && !isTestMaterial(item.name)
-        && !isGenericProductPhrase(item.name, item.role),
-      )
-    }),
-  }))
+  let reservedWaterStep: number | null = null
+  return steps.map(step => {
+    const description = step.description.trim()
+    const restoredWater = RESTORED_WATER.exec(description)
+    const returnedWaterOnly = reservedWaterStep !== null && (
+      RETURNED_WATER.test(description)
+      || (restoredWater !== null && Number(restoredWater[1]) === reservedWaterStep)
+    )
+    if (returnedWaterOnly) reservedWaterStep = null
+    const reservedWaterOnly = RESERVED_WATER.test(description)
+    if (reservedWaterOnly) reservedWaterStep = step.stepNumber
+    return {
+      ...step,
+      chemicals: step.chemicals.flatMap(chemical => {
+        if ((reservedWaterOnly || returnedWaterOnly) && WATER_MATERIAL.test(cleanChemicalName(chemical.name))) return []
+        if (isTestMaterial(chemical.name) || isFilterEquipment(chemical.name)) return []
+        if (isGenericProductPhrase(chemical.name, chemical.role)) return []
+        const cleaned = { ...chemical, name: cleanChemicalName(chemical.name) }
+        return splitMixture(cleaned).filter(item =>
+          item.name
+          && !isTestMaterial(item.name)
+          && !isGenericProductPhrase(item.name, item.role),
+        )
+      }),
+    }
+  })
 }

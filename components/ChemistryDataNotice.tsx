@@ -46,7 +46,7 @@ export default function ChemistryDataNotice({ status, analysisId, onProcedurePro
                 <p>{copy.lead}</p>
                 <ul className="mt-1 list-disc pl-5 font-[family-name:var(--font-mono)] text-[13px]">
                   {group.materials.map(material => (
-                    <li key={material.name}>
+                    <li key={JSON.stringify([material.name, material.concentration])}>
                       {describeMaterial(material)}
                       {material.cas && <span> · CAS: {material.cas}</span>}
                       {!!material.substance_ids?.length && <details>

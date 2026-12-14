@@ -20,6 +20,16 @@ describe('parse prompt input-authority rules', () => {
     expect(prompt).toMatch(/not.*step description.*source evidence/i)
   })
 
+  it.each([PARSE_SYSTEM_PROMPT, CANDIDATE_PARSE_SYSTEM_PROMPT])('distinguishes returned water from new inputs without losing source descriptions', prompt => {
+    expect(prompt).toMatch(/0\.2μm Filter Corning/)
+    expect(prompt).toMatch(/1 nm.*2 nm/)
+    expect(prompt).toMatch(/explicitly removed or reserved.*returned/i)
+    expect(prompt).toMatch(/not.*new (?:material )?input/i)
+    expect(prompt).toMatch(/retain.*fresh.*additional.*wash/i)
+    expect(prompt).toMatch(/ambiguous.*keep/i)
+    expect(prompt).toMatch(/preserve.*original source step descriptions/i)
+  })
+
   it('keeps candidate-only input-authority rules out of the shared parse prompt', () => {
     // Shared extraction safeguards apply to both transports; candidate-only
     // formulation and conversion rules remain layered on separately.

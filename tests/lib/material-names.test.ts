@@ -32,6 +32,131 @@ describe('material names', () => {
     expect(normalizeParsedMaterials(step(chemicals))[0].chemicals).toEqual(chemicals)
   })
 
+  it.each(['0.2μm Filter Corning', '1 nm filter', '2 nm filters'])('excludes pore-sized apparatus %s without rewriting its source description', name => {
+    const source = step([chem(name, 'other'), chem('Celite', 'workup', '2 g')])
+    source[0].description = `Pass through ${name} using Celite.`
+    const result = normalizeParsedMaterials(source)
+    expect(result[0].chemicals).toEqual([chem('Celite', 'workup', '2 g')])
+    expect(result[0].description).toBe(source[0].description)
+    expect(source[0].chemicals).toHaveLength(2)
+  })
+
+  it.each(['Celite filter aid', 'silica gel', 'activated carbon', '1 nm silica particles', '2 nm catalyst'])('retains an actual material %s alongside equipment', name => {
+    expect(normalizeParsedMaterials(step([chem(name, 'workup', '2 g')]))[0].chemicals).toEqual([chem(name, 'workup', '2 g')])
+  })
+
+  function waterSteps(removal: string, addition: string, name = 'water'): AnalysisStep[] {
+    return [
+      { ...step([chem('water', 'solvent', '100 mL')])[0], description: 'Add 100 mL water.' },
+      { ...step([])[0], stepNumber: 2, description: removal },
+      { ...step([chem(name, 'solvent', '20 mL'), chem('sodium chloride', 'reagent', '1 g')])[0], stepNumber: 3, description: addition },
+    ]
+  }
+
+  it.each([
+    ['Remove 20 mL water and reserve it.', 'Return the reserved water to the flask.'],
+    ['Reserve 20 mL of water.', 'Add the reserved water back to the flask.'],
+    ['Remove 20 mL of water and set it aside.', 'Return the removed water.'],
+    ['Remove 20 mL water.', 'Return the removed water.'],
+  ])('does not count explicitly reserved then returned water as a fresh input', (removal, addition) => {
+    const source = waterSteps(removal, addition)
+    const before = structuredClone(source)
+    const result = normalizeParsedMaterials(source)
+    expect(result[2].chemicals).toEqual([chem('sodium chloride', 'reagent', '1 g')])
+    expect(result[0].chemicals).toEqual(before[0].chemicals)
+    expect(result.map(item => item.description)).toEqual(before.map(item => item.description))
+    expect(source).toEqual(before)
+  })
+
+  it.each([
+    ['Remove 20 mL water and reserve it.', 'Add 20 mL fresh water.'],
+    ['Remove 20 mL water and reserve it.', 'Add 20 mL water.'],
+    ['Remove 20 mL water and reserve it.', 'Return the reserved water and add 20 mL fresh water.'],
+    ['Remove 20 mL water and reserve it.', 'Return the reserved water and add 20 mL additional water.'],
+    ['Remove 20 mL water and reserve it.', 'Return the reserved water and rinse with water.'],
+    ['Remove 20 mL water and discard it.', 'Return the flask and add water.'],
+    ['Reserve the product.', 'Return the reserved water.'],
+    ['Do not reserve water.', 'Return the reserved water.'],
+    ['Remove 20 mL water and discard it.', 'Return the removed water.'],
+  ])('retains genuine or ambiguous water additions: %s / %s', (removal, addition) => {
+    const source = waterSteps(removal, addition)
+    expect(normalizeParsedMaterials(source)[2].chemicals).toEqual(source[2].chemicals)
+  })
+
+  it.each(['water', 'RODI water', 'RODI', 'RO/DI water'])('counts %s saved from a numbered removal only once', name => {
+    const source = waterSteps(
+      `Remove 700mL of ${name} from the flask`,
+      `Bring volume back to mark by adding ${name} saved from step #2`,
+      name,
+    )
+    source[0].chemicals = [chem(name, 'solvent', '1000 mL')]
+    source[0].description = `Add 1000 mL ${name}.`
+    source[2].chemicals[0].quantity = '700 mL'
+    const before = structuredClone(source)
+    const result = normalizeParsedMaterials(source)
+    expect(result[0].chemicals).toEqual(before[0].chemicals)
+    expect(result[2].chemicals).toEqual([chem('sodium chloride', 'reagent', '1 g')])
+    expect(result.map(item => item.description)).toEqual(before.map(item => item.description))
+    expect(source).toEqual(before)
+  })
+
+  it.each([
+    'Bring volume back to mark by adding fresh water',
+    'Bring volume back to mark by adding water',
+    'Bring volume back to mark by adding water saved from step #1',
+    'Bring volume back to mark by adding water saved from step #2 and fresh water',
+    'Bring volume back to mark by adding water saved from step #2 and rinse with water',
+  ])('retains new or ambiguous volume-restoration inputs: %s', addition => {
+    const source = waterSteps('Remove 700mL of water from the flask', addition)
+    expect(normalizeParsedMaterials(source)[2].chemicals).toEqual(source[2].chemicals)
+  })
+
+  it('does not count saved water again when returning to the marked level', () => {
+    const source = waterSteps('Remove 50mL of RODI water from the flask and save for later.', 'Bring solution volume to the 250mL mark from step #1 by adding RODI water saved from step #2.', 'RODI water')
+    expect(normalizeParsedMaterials(source)[2].chemicals).toEqual([chem('sodium chloride', 'reagent', '1 g')])
+  })
+
+  it('retains fresh RODI water after a saved-water return', () => {
+    const source = waterSteps('Remove 700mL of RODI water from the flask', 'Bring volume back to mark by adding RODI water saved from step #2', 'RODI water')
+    source.push({ ...step([chem('RODI water', 'solvent', '50 mL')])[0], stepNumber: 4, description: 'Add 50 mL fresh RODI water.' })
+    const result = normalizeParsedMaterials(source)
+    expect(result[2].chemicals).toEqual([chem('sodium chloride', 'reagent', '1 g')])
+    expect(result[3].chemicals).toEqual(source[3].chemicals)
+  })
+
+  it.each([
+    ['RODI water', '50mL'],
+    ['water', '700 mL'],
+  ])('does not count a %s withdrawal or its later restoration as fresh input', (name, quantity) => {
+    const source = waterSteps(
+      `Remove ${quantity} of ${name} from the glass E. Flask and save for later.`,
+      'Bring solution volume to 4 L mark from step #1 by adding water saved from step #2.',
+    )
+    source[0].chemicals = [chem(name, 'solvent', '4 L')]
+    source[0].description = `Add 4 L ${name}.`
+    source[1].chemicals = [chem(name, 'solvent', quantity)]
+    source.push({ ...step([chem(name, 'solvent', '10 mL')])[0], stepNumber: 4, description: `Add 10 mL fresh ${name}.` })
+    const before = structuredClone(source)
+    const result = normalizeParsedMaterials(source)
+    expect(result[0].chemicals).toEqual(before[0].chemicals)
+    expect(result[1].chemicals).toEqual([])
+    expect(result[2].chemicals).toEqual([chem('sodium chloride', 'reagent', '1 g')])
+    expect(result[3].chemicals).toEqual(before[3].chemicals)
+    expect(result.map(item => item.description)).toEqual(before.map(item => item.description))
+    expect(source).toEqual(before)
+  })
+
+  it('retains water in withdrawals that also request fresh additions', () => {
+    const source = waterSteps(
+      'Remove 50mL of RODI water from the glass E. Flask and save for later. Add fresh water.',
+      'Bring solution volume to 4 L mark from step #1 by adding water saved from step #2.',
+    )
+    source[1].chemicals = [chem('RODI water', 'solvent', '50mL')]
+    const result = normalizeParsedMaterials(source)
+    expect(result[1].chemicals).toEqual(source[1].chemicals)
+    expect(result[2].chemicals).toEqual(source[2].chemicals)
+  })
+
   it('strips procedure adjectives and expands lab shorthand', () => {
     expect(cleanChemicalName('cold distilled water')).toBe('water')
     expect(cleanChemicalName('conc. HCl')).toBe('hydrochloric acid')

@@ -39,6 +39,17 @@ def _no_model_scores(monkeypatch) -> None:
     monkeypatch.setattr(main, "compute_regulatory_context", lambda **_kwargs: {})
 
 
+def test_stock_cannot_recover_neat_hazards_by_name(monkeypatch):
+    _no_model_scores(monkeypatch)
+    lookups = []
+    monkeypatch.setattr(main, '_hcodes_from_cache', lambda name: lookups.append(name) or ['H314'])
+    asyncio.run(main.score_protocol(ScoringRequest(chemicals=[
+        ChemicalInput(name='Sodium Hydroxide', role='reagent', reference_status='solution'),
+        ChemicalInput(name='water', role='solvent', reference_status='available'),
+    ])))
+    assert lookups == ['water']
+
+
 def test_supplied_reaction_cannot_omit_an_unresolved_declared_reagent(monkeypatch):
     _no_model_scores(monkeypatch)
     response = asyncio.run(main.score_protocol(ScoringRequest(

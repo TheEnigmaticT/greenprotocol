@@ -1,6 +1,7 @@
 """Shared models for scoring modules."""
 
 from enum import Enum
+from typing import Literal
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 
@@ -79,6 +80,9 @@ class PrincipleScore(BaseModel):
     chemicals_flagged: list[str] = Field(default_factory=list)
     data_sources: list[str] = Field(default_factory=list)
     confidence: ScoreProvenance = ScoreProvenance.CALCULATED
+    # Applicability is separate from evidence provenance. -1 is a nonnumeric
+    # sentinel for either state; consumers must inspect this field first.
+    applicability: Literal["applicable", "not_applicable"] = "applicable"
 
     @field_validator('confidence', mode='before')
     @classmethod
@@ -99,6 +103,11 @@ class PrincipleScore(BaseModel):
         was always unset when score's validator ran. This after-model
         validator runs with both fields populated.
         """
+        if self.applicability == "not_applicable":
+            if self.score != -1 or self.normalized != -1:
+                raise ValueError('Not-applicable principles must have nonnumeric sentinel scores')
+            if self.confidence == ScoreProvenance.UNAVAILABLE:
+                raise ValueError('Not applicable is not missing evidence')
         if self.confidence == ScoreProvenance.UNAVAILABLE and self.score != -1.0:
             raise ValueError('Unavailable scores must have score = -1')
         return self
@@ -127,14 +136,16 @@ class CoverageMetadata(BaseModel):
 
     assessed = number of principles with a numeric score
     total    = number of principles in the canonical 12-principle set
-    unavailable = number of principles that returned score == -1
-    partial  = True iff unavailable > 0 (i.e. coverage is incomplete)
+    unavailable = number of applicable principles that returned score == -1
+    not_applicable = principles explicitly outside the metric's domain
+    partial  = True iff unavailable > 0 (N/A is not missing evidence)
 
     Optional in the wire format so existing consumers keep working.
     """
     assessed: int = 0
     total: int = 12
     unavailable: int = 0
+    not_applicable: int = 0
     partial: bool = False
 
 
@@ -150,3 +161,31 @@ class ScoringResponse(BaseModel):
     sds_references: dict[str, list[SdsReference]] | None = None
     smiles_extraction: dict = Field(default_factory=dict)
     yield_extraction: dict = Field(default_factory=dict)
+
+    @model_validator(mode='after')
+    def reconcile_applicability(self) -> 'ScoringResponse':
+        """Keep legacy callers' numeric rollups honest when N/A is present.
+
+        Older endpoint code counts every negative sentinel as missing evidence.
+        Reconcile at the response boundary so direct and API consumers agree,
+        without changing the existing behavior for responses without N/A.
+        """
+        excluded = [s for s in self.scores if s.applicability == "not_applicable"]
+        if not excluded:
+            return self
+        applicable = [s for s in self.scores if s.applicability == "applicable"]
+        assessed = [s for s in applicable if s.score >= 0]
+        unavailable = len(applicable) - len(assessed)
+        self.total_score = round(sum(s.score for s in assessed), 2)
+        self.max_possible = sum(s.max_score for s in assessed)
+        pct = self.total_score / self.max_possible * 100 if self.max_possible else None
+        self.grade = (
+            "INCOMPLETE" if unavailable else "NOT_APPLICABLE" if pct is None else
+            "A" if pct <= 20 else "B" if pct <= 40 else
+            "C" if pct <= 60 else "D" if pct <= 80 else "F"
+        )
+        self.coverage = CoverageMetadata(
+            assessed=len(assessed), total=len(self.scores), unavailable=unavailable,
+            not_applicable=len(excluded), partial=unavailable > 0,
+        )
+        return self

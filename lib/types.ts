@@ -208,7 +208,7 @@ export type ScoreProvenance =
 export interface PrincipleScore {
   principle_number: number
   principle_name: string
-  score: number          // 0-10, or -1 if unavailable
+  score: number          // 0-10, or -1 if unavailable/not applicable
   max_score: number
   normalized: number     // 0-1, or -1
   details: Record<string, unknown>
@@ -216,6 +216,8 @@ export interface PrincipleScore {
   data_sources: string[]
   confidence: ScoreProvenance
   compatibility_warnings?: string[]
+  /** Legacy records without this field are applicable. Not evidence provenance. */
+  applicability?: 'applicable' | 'not_applicable'
 }
 
 export interface DeterministicScores {
@@ -223,13 +225,26 @@ export interface DeterministicScores {
   total_score: number
   max_possible: number
   grade: string
-  coverage?: { assessed: number; total: number; unavailable: number; partial: boolean }
+  coverage?: { assessed: number; total: number; unavailable: number; not_applicable?: number; partial: boolean }
   smiles_extraction: Record<string, unknown>
   yield_extraction: Record<string, unknown>
 }
 
+export interface QuantityContext {
+  kind: 'range' | 'fill_to' | 'stock' | 'repeated'
+  raw: string
+  min_value?: number
+  max_value?: number
+  unit?: string
+  repetition?: number
+  value?: number
+}
+
 export interface EnrichedChemical extends ParsedChemical {
+  quantity_context?: QuantityContext
   cas?: string | null
+  solute_name?: string
+  concentration?: string
   substance_ids?: number[]
   /** Supplier screening context only, not scored. */
   material_evidence?: string[]
@@ -263,6 +278,7 @@ export interface ChemistryDataStatus {
 }
 
 export type UnresolvedMaterialReason =
+  | 'solution'          // known solute; formulation properties not established
   | 'substance'         // validated material identity, not a single compound
   | 'candidate'         // unconfirmed material identity
   | 'not_recognized'    // reference lookup found no chemical with this name
@@ -272,6 +288,8 @@ export type UnresolvedMaterialReason =
 
 export interface UnresolvedMaterialDetail {
   cas?: string | null
+  solute_name?: string
+  concentration?: string
   substance_ids?: number[]
   material_evidence?: string[]
   name: string

@@ -124,7 +124,7 @@ function deduplicate(recs: Recommendation[], idFactory: () => string): Recommend
     return { ...slot.best, id: slot.best.id ?? idFactory() }
   }).sort((a, b) => a.stepNumber - b.stepNumber || severity[b.severity] - severity[a.severity])
 }
-const deriveBenefit = (r: Recommendation): string => r.primaryBenefit || (r.principleNumbers.includes(1) ? 'Reduces direct chemical waste' : r.principleNumbers.includes(3) ? 'Lowers toxicity and hazard exposure' : r.principleNumbers.includes(5) ? 'Replaces hazardous solvent with safer alternative' : r.principleNumbers.includes(6) ? 'Reduces energy consumption' : r.principleNumbers.includes(12) ? 'Improves process safety' : r.principleNumbers.includes(9) ? 'Enables catalytic efficiency' : 'Improves green chemistry profile')
+const deriveBenefit = (r: Recommendation): string | undefined => r.cardKind === 'warning' ? undefined : r.primaryBenefit || (r.principleNumbers.includes(1) ? 'Reduces direct chemical waste' : r.principleNumbers.includes(3) ? 'Lowers toxicity and hazard exposure' : r.principleNumbers.includes(5) ? 'Replaces hazardous solvent with safer alternative' : r.principleNumbers.includes(6) ? 'Reduces energy consumption' : r.principleNumbers.includes(12) ? 'Improves process safety' : r.principleNumbers.includes(9) ? 'Enables catalytic efficiency' : 'Improves green chemistry profile')
 
 export async function runBenchmarkStages(input: BenchmarkRunInput): Promise<BenchmarkRunResult> {
   const telemetry: StageTelemetry[] = []

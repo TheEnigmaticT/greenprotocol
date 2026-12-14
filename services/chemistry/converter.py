@@ -3,7 +3,8 @@
 import re
 
 from models import ConvertResponse
-from parser import parse_quantity
+from stock_solutions import recognize_stock_solution
+from parser import parse_quantity, quantity_context
 from chem21 import get_vetted_evidence
 from ghs import last_ghs_status, lookup_hcodes_with_details
 from pubchem import lookup_chemical, get_last_lookup_failure, lookup_substance
@@ -35,6 +36,8 @@ _RATIO_IN_NAME = re.compile(r"\d+\s*:\s*\d+")
 def is_indefinite_material(name: str) -> bool:
     key = name.lower().strip()
     if re.fullmatch(r"(?:\d+(?:\.\d+)?\s*[x×]\s*)?(?:pbs|phosphate[ -]buffered saline)(?:[, ]+ph\s*\d+(?:\.\d+)?)?", key):
+        return True
+    if re.fullmatch(r"\d+(?:\.\d+)?\s*%\s*formaldehyde(?: solution)?(?:,?\s+methanol[ -]free)?", key):
         return True
     if key in INDEFINITE_CHEMICALS:
         return True
@@ -103,6 +106,22 @@ async def convert(chemical_name: str, quantity: str) -> ConvertResponse:
     5. Parse quantity string
     6. Convert: mL->g (density), g->mol (MW), mol->g (MW)
     """
+    # Stock identity is distinct from a pure solute. Recognize before even
+    # reading references so neither pure properties nor stock cache entries leak.
+    stock = recognize_stock_solution(chemical_name, quantity)
+    if stock:
+        solute_name, concentration, amount = stock
+        parsed = parse_quantity(amount)
+        return ConvertResponse(
+            chemical_name=chemical_name, input_quantity=quantity, quantity_context=quantity_context(quantity),
+            solute_name=solute_name, concentration=concentration,
+            parsed_value=parsed.value if parsed else None,
+            parsed_unit=parsed.unit if parsed else None,
+            data_source="solution", reference_status="solution", cached=False,
+            reference_queued=False, reference_queueed=False,
+            warnings=["Stock solution recognized; pure-solute properties, density, hazards, and substitutions are not assigned."],
+        )
+
     warnings: list[str] = []
     resolved_name, cached_data = _resolve_cached_alias(chemical_name)
     was_synonym = resolved_name.lower() != chemical_name.lower().strip()
@@ -279,7 +298,7 @@ def _build_response(
         molecular_formula=chem_data.get("molecular_formula"),
         molecular_weight=round(mw, 4) if mw else None,
         density_g_per_ml=round(density, 4) if density else None,
-        input_quantity=quantity,
+        input_quantity=quantity, quantity_context=quantity_context(quantity),
         parsed_value=parsed.value if parsed else None,
         parsed_unit=parsed.unit if parsed else None,
         quantity_g=round(quantity_g, 6) if quantity_g is not None else None,

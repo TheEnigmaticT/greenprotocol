@@ -159,7 +159,15 @@ async def score_protocol(request: ScoringRequest):
     # Read GHS H-codes from the verified occurrence when supplied, otherwise
     # from the converter cache through the same exact alias resolver.
     hcodes_map: dict[str, list[str]] = {}
+    # This map is name-keyed: do not let another occurrence restore neat
+    # hazards for a solution, even if both labels are identical.
+    partial_names = {c.name for c in request.chemicals if c.reference_status in {
+        'solution', 'candidate', 'substance', 'indefinite',
+    }}
     for chem in request.chemicals:
+        if chem.name in partial_names:
+            hcodes_map[chem.name] = []
+            continue
         hcodes_map[chem.name] = (
             list(chem.reference_hcodes)
             if chem.reference_hcodes is not None

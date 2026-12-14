@@ -83,6 +83,11 @@ CHEMICAL_SYNONYMS: dict[str, str] = {
     "mgso4": "Magnesium sulfate",
     "nacl": "Sodium chloride",
     "nh4cl": "Ammonium chloride",
+    # Exact tetrahydrate synonym only, CAS 12054-85-2; do not generalize to
+    # unqualified ammonium molybdate or other hydrates. Public corroboration:
+    # https://sigmaaldrich.com/US/en/substance/ammoniummolybdatetetrahydrate12358612054852
+    # https://pubs.acs.org/doi/10.1021/acsreagents.4028.20250203
+    "ammonium molybdate tetrahydrate": "Ammonium heptamolybdate tetrahydrate",
 
     # Salicylic acid demo
     "salicylic acid": "Salicylic acid",
