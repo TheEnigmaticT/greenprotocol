@@ -9,8 +9,15 @@ const TIMEOUT_MS = 90_000
 interface ConvertResult {
   chemical_name: string
   input_quantity?: string
+  quantity_context?: import('@/lib/types').QuantityContext
   reference_status?: string
   reference_queued?: boolean
+  cas?: string | null
+  solute_name?: string
+  concentration?: string
+  substance_ids?: number[]
+  /** Supplier screening context only; never scoring evidence. */
+  material_evidence?: string[]
   smiles: string | null
   molecular_formula: string | null
   molecular_weight: number | null

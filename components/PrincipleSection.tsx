@@ -238,7 +238,14 @@ export default function PrincipleSection({
       {/* Score — always render when present, including unavailable (renders N/A, not 0) */}
       {score && (
         <div className="mb-4 p-3 rounded-lg" style={{ background: '#FAFAF8', border: '1px solid #E7E5E4' }}>
-          <ScoreBadge score={score.score} maxScore={score.max_score} confidence={score.confidence} />
+          {score.applicability === 'not_applicable' ? (
+            <div data-testid="principle-score-badge-not-applicable">
+              <strong>Not applicable</strong>
+              <p className="text-xs">
+                {String(score.details.reasoning || score.details.methodology_note || 'Outside the scope of this metric.')}
+              </p>
+            </div>
+          ) : <ScoreBadge score={score.score} maxScore={score.max_score} confidence={score.confidence} />}
           {score.data_sources.length > 0 && (
             <p className="text-[10px] mt-2" style={{ color: '#A8A29E' }}>
               Sources: {score.data_sources.map(humanSource).join(' · ')}
@@ -383,7 +390,9 @@ export default function PrincipleSection({
             Recommendations ({recommendations.length})
           </h4>
           <p className="text-[10px] italic mb-2" style={{ color: '#A8A29E' }}>
-            Recommendations across principles may suggest alternative paths. Each is independently evidence-backed — choose based on your experimental constraints.
+            {recommendations.some(rec => rec.cardKind === 'warning')
+              ? 'Hazard warnings identify existing risks, not improvements or substitutions. Review evidence and experimental constraints for any suggested changes.'
+              : 'Recommendations across principles may suggest alternative paths. Each is independently evidence-backed — choose based on your experimental constraints.'}
           </p>
           <div className="space-y-2">
             {recommendations.map((rec, i) => (
@@ -403,7 +412,7 @@ export default function PrincipleSection({
                   >
                     {rec.severity}
                   </span>
-                  {rec.primaryBenefit && (
+                  {rec.cardKind !== 'warning' && rec.primaryBenefit && (
                     <span className="text-[10px] px-1.5 py-0.5 rounded-full font-semibold" style={{ background: '#D1FAE5', color: '#065F46' }}>
                       {rec.primaryBenefit}
                     </span>
@@ -414,7 +423,11 @@ export default function PrincipleSection({
                     </span>
                   )}
                   {/* Evidence tier badge */}
-                  {(rec.evidenceTier ?? 'inferred') === 'sourced' ? (
+                  {rec.cardKind === 'warning' ? (
+                    <span className="text-[10px] px-1.5 py-0.5 rounded font-semibold" style={{ background: '#FEF3C7', color: '#92400E' }}>
+                      Hazard warning
+                    </span>
+                  ) : (rec.evidenceTier ?? 'inferred') === 'sourced' ? (
                     <span className="text-[10px] px-1.5 py-0.5 rounded font-semibold" style={{ background: '#DCFCE7', color: '#166534' }}>
                       Literature-backed
                     </span>
@@ -440,7 +453,8 @@ export default function PrincipleSection({
                   )}
                 </div>
                 <p className="text-xs mb-1" style={{ color: '#1C1917' }}>
-                  <strong>{rec.original.chemical}</strong> → <strong style={{ color: '#166534' }}>{rec.alternative.chemical}</strong>
+                  <strong>{rec.original.chemical}</strong>
+                  {rec.cardKind !== 'warning' && <> → <strong style={{ color: '#166534' }}>{rec.alternative.chemical}</strong></>}
                 </p>
                 {rec.original.issue && (
                   <p className="text-xs mb-1" style={{ color: '#57534E' }}>{rec.original.issue}</p>

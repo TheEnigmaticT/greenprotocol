@@ -23,10 +23,17 @@ async def run_once(store: ReferenceStore, worker_id: str, limit: int = 20, lease
                 raise TimeoutError("lease reserve unavailable")
             data = await lookup_chemical(name)
             failure = get_last_lookup_failure()
+            if not data and failure and failure.get('status') == 'terminal_not_found':
+                from pubchem import lookup_substance
+                data = await lookup_substance(name)
+                failure = get_last_lookup_failure()
             elapsed = time.monotonic() - started
             if elapsed >= lease_seconds - 15:
                 raise TimeoutError("lease reserve unavailable")
-            if data:
+            if data and data.get('_data_source') == 'substance_candidate':
+                await store.complete_miss(miss_id, worker_id, result='terminal', error_code='identity_review')
+                summary['terminal'] += 1
+            elif data:
                 if not await store.upsert_cache(name, data):
                     raise RuntimeError("cache write failed")
                 await store.complete_miss(miss_id, worker_id, result="resolved")

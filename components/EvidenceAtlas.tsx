@@ -167,12 +167,13 @@ function isIncompleteGrade(grade: string | undefined, partial?: boolean): boolea
 
 // A principle score is "unavailable" whenever the provenance says so OR the
 // numeric score sentinel is -1.
-function isUnavailableScore(s: { score: number; confidence: string }): boolean {
+function isUnavailableScore(s: { score: number; confidence: string; applicability?: string }): boolean {
+  if (s.applicability === 'not_applicable') return false
   if (s.confidence === 'unavailable') return true
   return s.score < 0
 }
 
-function isPrincipleUnavailable(s: { score: number; confidence: string }): boolean {
+function isPrincipleUnavailable(s: { score: number; confidence: string; applicability?: string }): boolean {
   return isUnavailableScore(s)
 }
 
@@ -182,7 +183,7 @@ function buildHonestQuietGradeLine(analysis: AnalysisResult): string {
   const ds = analysis.deterministicScores
   if (!ds) return buildQuietGradeLine(analysis)
   const incomplete = isIncompleteGrade(ds.grade, ds.coverage?.partial)
-  const totalScores = ds.scores.length
+  const totalScores = ds.scores.filter(s => s.applicability !== 'not_applicable').length
   const unavailableCount = ds.scores.filter(isPrincipleUnavailable).length
   const assessedCount = totalScores - unavailableCount
   const grade = incomplete ? INCOMPLETE_LABEL : ds.grade
@@ -516,8 +517,8 @@ export default function EvidenceAtlas({ analysisId, analysis, embedded = false }
                           <span className="flex-1 min-w-0 truncate font-[family-name:var(--font-sans)] text-sm" style={{ color: '#1C1917' }}>
                             {PRINCIPLE_NAMES[pn] || `Principle ${pn}`}
                           </span>
-                          <span className="shrink-0 font-[family-name:var(--font-mono)] text-xs tabular-nums" style={{ color: unavailable ? '#A8A29E' : '#DC2626' }}>
-                            {pn === 4 ? 'N/A out of scope' : unavailable ? 'N/A' : `${score!.score.toFixed(1)}${flagged ? ` · ${flagged} flagged` : ''}`}
+                          <span className="shrink-0 font-[family-name:var(--font-mono)] text-xs tabular-nums" style={{ color: unavailable || score?.applicability === 'not_applicable' ? '#A8A29E' : '#DC2626' }}>
+                            {score?.applicability === 'not_applicable' ? 'Not applicable' : pn === 4 ? 'N/A out of scope' : unavailable ? 'N/A' : `${score!.score.toFixed(1)}${flagged ? ` · ${flagged} flagged` : ''}`}
                           </span>
                         </button>
                       </li>
@@ -719,7 +720,7 @@ export default function EvidenceAtlas({ analysisId, analysis, embedded = false }
                     <p className="text-xs m-0" style={{ color: '#57534E' }}>
                       {(() => {
                         const ds = analysis.deterministicScores!
-                        const total = ds.scores.length
+                        const total = ds.scores.filter(s => s.applicability !== 'not_applicable').length
                         const unavailable = ds.scores.filter(isPrincipleUnavailable).length
                         const assessed = total - unavailable
                         const incomplete = isIncompleteGrade(ds.grade, ds.coverage?.partial)
