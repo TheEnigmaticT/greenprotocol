@@ -63,7 +63,7 @@ def missing_hcodes_inputs(
         }
         for chemical in chemicals
         if not hcodes_map.get(chemical.name)
-        or chemical.reference_status in {"indefinite", "unavailable", "terminal_not_found", "queued"}
+        or chemical.reference_status in {"indefinite", "unavailable", "terminal_not_found", "queued", "substance", "candidate"}
     ]
 
 

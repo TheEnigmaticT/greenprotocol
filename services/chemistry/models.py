@@ -16,11 +16,14 @@ class ConvertRequest(BaseModel):
 
 class ConvertResponse(BaseModel):
     chemical_name: str = Field(..., description="Resolved canonical name")
+    solute_name: str | None = Field(None, description="Recognized stock solute; not a pure-compound reference")
+    concentration: str | None = Field(None, description="Explicit stock concentration as supplied")
     cas: str | None = Field(None, description="CAS registry number if available")
     smiles: str | None = Field(None, description="Canonical SMILES")
     molecular_formula: str | None = Field(None)
     molecular_weight: float | None = Field(None, description="g/mol")
     density_g_per_ml: float | None = Field(None)
+    quantity_context: dict = Field(default_factory=dict)
     input_quantity: str = Field(..., description="Original input string")
     parsed_value: float | None = Field(None)
     parsed_unit: str | None = Field(None)
@@ -29,7 +32,9 @@ class ConvertResponse(BaseModel):
     quantity_mol: float | None = Field(None)
     data_source: str = Field("unknown", description="pubchem, rdkit, cache, or synonym_table")
     cached: bool = False
-    reference_status: str = Field("available", description="available, queued, terminal_not_found, or unavailable")
+    substance_ids: list[int] = Field(default_factory=list)
+    material_evidence: list[str] = Field(default_factory=list)
+    reference_status: str = Field("available", description="available, solution, substance, candidate, indefinite, queued, terminal_not_found, or unavailable")
     reference_queued: bool = False
     # Kept for compatibility with the original API contract spelling.
     reference_queueed: bool = False

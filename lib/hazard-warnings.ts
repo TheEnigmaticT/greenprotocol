@@ -85,7 +85,7 @@ export function buildHazardWarnings(input: {
     const bits = [`${name} is hazardous.`]
     if (rankingBad) bits.push(`The solvent catalog ranks it ${ranking}.`)
     else if (ghs) bits.push(ghs.endsWith('.') ? ghs : `${ghs}.`)
-    bits.push('No catalog lists a substitute. This does not change the procedure.')
+    bits.push('No catalog lists a substitute in the available reference data. Other substitutes may exist; this is not an exhaustive search. This does not change the procedure.')
     const sentence = bits.join(' ')
     const high = SERIOUS.test(`${ghs ?? ''} ${ranking}`) || /highly/i.test(ranking)
     additions.push({
