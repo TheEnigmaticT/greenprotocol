@@ -4,6 +4,11 @@ import type { ChemistryDataStatus, UnresolvedMaterialReason } from '@/lib/types'
 export type UnknownMaterialReason = UnresolvedMaterialReason | 'unspecified'
 
 export interface UnknownMaterial {
+  cas?: string | null
+  solute_name?: string
+  concentration?: string
+  substance_ids?: number[]
+  material_evidence?: string[]
   name: string
   steps: number[]
   roles: string[]
@@ -14,7 +19,7 @@ export interface UnknownMaterialGroup {
   materials: UnknownMaterial[]
 }
 
-const REASON_ORDER: UnknownMaterialReason[] = ['not_recognized', 'reference_missing', 'provider_error', 'unspecified', 'indefinite']
+const REASON_ORDER: UnknownMaterialReason[] = ['solution', 'substance', 'candidate', 'not_recognized', 'reference_missing', 'provider_error', 'unspecified', 'indefinite']
 
 function addUnique<T>(items: T[], item: T | undefined) {
   if (item !== undefined && !items.includes(item)) items.push(item)
@@ -29,21 +34,26 @@ export function groupUnknownMaterials(status: ChemistryDataStatus): UnknownMater
   const byReason = new Map<UnknownMaterialReason, Map<string, UnknownMaterial>>()
   const seenNames = new Set<string>()
 
-  function add(name: string, reason: UnknownMaterialReason, step?: number, role?: string) {
+  function add(name: string, reason: UnknownMaterialReason, step?: number, role?: string, context?: Pick<UnknownMaterial, 'cas' | 'solute_name' | 'concentration' | 'substance_ids' | 'material_evidence'>) {
     const trimmed = name.trim()
     if (!trimmed) return
-    const key = trimmed.toLowerCase()
-    seenNames.add(key)
+    const key = JSON.stringify([trimmed.toLowerCase(), context?.concentration])
+    seenNames.add(trimmed.toLowerCase())
     const materials = byReason.get(reason) ?? new Map<string, UnknownMaterial>()
     byReason.set(reason, materials)
     const material = materials.get(key) ?? { name: trimmed, steps: [], roles: [] }
     materials.set(key, material)
+    if (context?.concentration) material.concentration = context.concentration
+    if (context?.solute_name) material.solute_name = context.solute_name
+    if (context?.cas) material.cas = context.cas
+    for (const id of context?.substance_ids ?? []) addUnique(material.substance_ids ??= [], id)
+    for (const note of context?.material_evidence ?? []) addUnique(material.material_evidence ??= [], note)
     addUnique(material.steps, step)
     addUnique(material.roles, role?.trim() || undefined)
   }
 
   for (const detail of status.unresolvedDetails ?? []) {
-    add(detail.name, detail.reason, detail.stepNumber, detail.role)
+    add(detail.name, detail.reason, detail.stepNumber, detail.role, detail)
   }
   for (const name of status.indefiniteChemicals ?? []) {
     if (!seenNames.has(name.trim().toLowerCase())) add(name, 'indefinite')
@@ -74,7 +84,7 @@ export function describeSteps(steps: number[]): string {
 
 /** "iranium · solvent", prefixed by its step when known. */
 export function describeMaterial(material: UnknownMaterial): string {
-  return [describeSteps(material.steps), material.name, material.roles.join(', ')].filter(Boolean).join(' · ')
+  return [describeSteps(material.steps), material.name, material.concentration && !material.name.includes(material.concentration) ? material.concentration : '', material.roles.join(', ')].filter(Boolean).join(' · ')
 }
 
 export interface UnknownGroupCopy {
@@ -86,6 +96,24 @@ export interface UnknownGroupCopy {
 export function unknownGroupCopy(reason: UnknownMaterialReason, plural: boolean): UnknownGroupCopy {
   const them = plural ? 'them' : 'it'
   switch (reason) {
+    case 'solution':
+      return {
+        lead: 'Recognized stock solutions:',
+        consequence: 'The stock volume is not a mass of pure solute. Pure-compound properties and substitutions were excluded.',
+        action: 'Check the formulation and its supplier safety data for concentration-specific hazards.',
+      }
+    case 'substance':
+      return {
+        lead: 'Matched substance identity (not a single compound):',
+        consequence: 'Assessment is partial: there is no single compound molecular weight. Measured mass is retained, but missing hazard data is not evidence of safety.',
+        action: 'Check the supplier SDS and composition before use. Supplier screening notes are not scored.',
+      }
+    case 'candidate':
+      return {
+        lead: 'Unconfirmed substance candidate (identity not validated):',
+        consequence: 'Assessment is partial: there is no single compound molecular weight. Measured mass is retained, but missing hazard data is not evidence of safety.',
+        action: 'Confirm the identity, CAS number and composition with the supplier SDS before use. Candidate links and supplier screening notes are not scored.',
+      }
     case 'not_recognized':
       return {
         lead: plural ? "We couldn't match these to known chemicals:" : "We couldn't match this to a known chemical:",
@@ -120,6 +148,9 @@ export function unknownGroupCopy(reason: UnknownMaterialReason, plural: boolean)
 }
 
 const REASON_IN_CHAT: Record<UnknownMaterialReason, string> = {
+  solution: 'is a stock solution, not neat material',
+  substance: 'has a matched substance identity but no single compound molecular weight; hazard coverage is partial',
+  candidate: 'has only an unconfirmed substance candidate; identity and hazards need confirmation',
   not_recognized: "wasn't matched to a known chemical",
   reference_missing: 'has no reference record',
   provider_error: "couldn't be looked up (the reference source didn't answer)",

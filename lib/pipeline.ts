@@ -903,8 +903,12 @@ export async function analyzeProtocol(
     a.stepNumber - b.stepNumber || (SEVERITY_WEIGHT[b.severity] ?? 1) - (SEVERITY_WEIGHT[a.severity] ?? 1)
   )
 
-  // v0.6: Derive primaryBenefit if the LLM didn't provide one
+  // Warnings identify existing hazards; they never claim an improvement.
   for (const rec of finalRecommendations) {
+    if (rec.cardKind === 'warning') {
+      delete rec.primaryBenefit
+      continue
+    }
     if (!rec.primaryBenefit) {
       // Derive from principle numbers
       const principles = rec.principleNumbers || []

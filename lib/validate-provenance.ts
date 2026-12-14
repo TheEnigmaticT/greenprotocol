@@ -43,6 +43,12 @@ export interface ProvenanceValidationError {
  */
 export function validateScore(score: PrincipleScore): ProvenanceValidationError[] {
   const errors: ProvenanceValidationError[] = []
+  const notApplicable = score.applicability === 'not_applicable'
+  if (notApplicable) {
+    if (score.score !== -1) errors.push({ field: 'score', message: 'Not-applicable scores must have score === -1' })
+    if (score.normalized !== -1) errors.push({ field: 'normalized', message: 'Not-applicable scores must have normalized === -1' })
+    if (score.confidence === 'unavailable') errors.push({ field: 'confidence', message: 'Not applicable is not missing evidence' })
+  }
 
   // Rule 1: Valid provenance value
   if (!isValidProvenance(score.confidence)) {
@@ -79,7 +85,7 @@ export function validateScore(score: PrincipleScore): ProvenanceValidationError[
   }
 
   // Rule 4: Non-unavailable scores must have data sources
-  if (score.confidence !== 'unavailable' && score.data_sources.length === 0) {
+  if (!notApplicable && score.confidence !== 'unavailable' && score.data_sources.length === 0) {
     errors.push({
       field: 'data_sources',
       message: `${score.confidence} scores must have at least one data source`,

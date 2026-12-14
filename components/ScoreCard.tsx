@@ -37,6 +37,7 @@ const PRINCIPLE_SHORT_NAMES: Record<number, string> = {
 }
 
 const GRADE_COLORS: Record<string, { bg: string; text: string }> = {
+  NOT_APPLICABLE: { bg: '#E7E5E4', text: '#57534E' },
   A: { bg: '#DCFCE7', text: '#166534' },
   B: { bg: '#D1FAE5', text: '#065F46' },
   C: { bg: '#FEF3C7', text: '#92400E' },
@@ -55,6 +56,7 @@ const INCOMPLETE_LABEL = 'INCOMPLETE'
 // numeric score sentinel is -1. Old saved records can have score = 0 with
 // confidence = 'unavailable' — never render that as a valid 0.
 export function isUnavailableScore(s: PrincipleScore): boolean {
+  if (s.applicability === 'not_applicable') return false
   if (s.confidence === 'unavailable') return true
   return s.score < 0
 }
@@ -62,10 +64,11 @@ export function isUnavailableScore(s: PrincipleScore): boolean {
 function ScoreBar({ score }: { score: PrincipleScore }) {
   const [showDetails, setShowDetails] = useState(false)
   const isUnavailable = isUnavailableScore(score)
-  const pct = isUnavailable ? 0 : (score.score / 10) * 100
+  const notApplicable = score.applicability === 'not_applicable'
+  const pct = isUnavailable || notApplicable ? 0 : (score.score / 10) * 100
 
   // Color: green (low score = good) to red (high score = bad)
-  const barColor = isUnavailable ? '#D6D0C4'
+  const barColor = isUnavailable || notApplicable ? '#D6D0C4'
     : pct <= 30 ? '#16a34a'
     : pct <= 60 ? '#D97706'
     : '#DC2626'
@@ -99,7 +102,7 @@ function ScoreBar({ score }: { score: PrincipleScore }) {
           <span className="text-xs font-mono shrink-0 tabular-nums" style={{
             color: isUnavailable ? '#A8A29E' : barColor
           }}>
-            {isUnavailable ? 'N/A' : `${confidenceLabel}${score.score.toFixed(1)}`}
+            {notApplicable ? 'Not applicable' : isUnavailable ? 'N/A' : `${confidenceLabel}${score.score.toFixed(1)}`}
           </span>
         </div>
         <div className="relative h-2 rounded-full overflow-hidden mt-0.5"
@@ -164,6 +167,7 @@ function ScoreBar({ score }: { score: PrincipleScore }) {
         </div>
       )}
 
+      {notApplicable && <p className="text-xs italic">{reasoning || methodologyNote || 'Outside the scope of this metric.'}</p>}
       {/* Unavailable explanation */}
       {isUnavailable && (
         <p className="text-xs italic mt-0.5" style={{ color: '#A8A29E' }}>
@@ -198,16 +202,17 @@ export default function ScoreCard({ scores, projectedScores, onRegrade, isRegrad
         : (GRADE_COLORS[projectedScores.grade] || GRADE_COLORS.C))
     : null
   // Counts have one source of truth, even if old coverage metadata is stale.
-  const totalPrinciples = scores.scores.length
+  const notApplicableCount = scores.scores.filter(s => s.applicability === 'not_applicable').length
+  const totalPrinciples = scores.scores.length - notApplicableCount
   const assessedCount = totalPrinciples - unavailableScores.length
   const deterministicCount = scores.scores.filter(s =>
-    !isUnavailableScore(s) && (s.confidence === 'calculated' || s.confidence === 'declared'),
+    s.applicability !== 'not_applicable' && !isUnavailableScore(s) && (s.confidence === 'calculated' || s.confidence === 'declared'),
   ).length
   const aiAssessedCount = scores.scores.filter(s =>
-    !isUnavailableScore(s) && s.confidence === 'model-inferred',
+    s.applicability !== 'not_applicable' && !isUnavailableScore(s) && s.confidence === 'model-inferred',
   ).length
   const benchmarkCount = scores.scores.filter(s =>
-    !isUnavailableScore(s) && s.confidence === 'benchmark',
+    s.applicability !== 'not_applicable' && !isUnavailableScore(s) && s.confidence === 'benchmark',
   ).length
 
   // Build a map of projected scores by principle number for comparison
@@ -347,6 +352,7 @@ export default function ScoreCard({ scores, projectedScores, onRegrade, isRegrad
         <div className="text-center sm:text-left space-y-0.5">
           <div>
             {assessedCount} of {totalPrinciples} principles assessed
+            {notApplicableCount > 0 && <span> · {notApplicableCount} not applicable (excluded)</span>}
             {unavailableScores.length > 0 && (
               <span> · {unavailableScores.length} need additional data</span>
             )}

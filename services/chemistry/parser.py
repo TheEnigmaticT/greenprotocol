@@ -173,6 +173,13 @@ def parse_quantity(text: str) -> Optional[ParsedQuantity]:
     if _REJECT_TOKEN_SHAPES.search(work):
         return None
 
+    # The amount-first form has an unambiguous integer application count.
+    reverse_rep = re.fullmatch(
+        r"(\d+(?:\.\d+)?)\s*([a-zA-Zµμ]+)\s*[x×]\s*([1-9]\d*)", work,
+    )
+    if reverse_rep:
+        work = f"{reverse_rep.group(3)} x {reverse_rep.group(1)} {reverse_rep.group(2)}"
+
     # 1) Repetition form: "<N> x <M> <unit>"
     rep_match = re.match(
         r"^(\d+(?:\.\d+)?)\s*[x×]\s*(\d+(?:\.\d+)?)\s*([a-zA-Zµμ]+)$",
@@ -226,6 +233,89 @@ def parse_quantity(text: str) -> Optional[ParsedQuantity]:
         unit_key, value = ann
         primary.annotations[unit_key] = value
     return primary
+
+
+def quantity_context(raw: str) -> dict:
+    """Describe supported non-scalar quantities without inventing a mass.
+
+    Ordinary or unsupported strings return {}. Ranges retain both endpoints;
+    fill-to targets are not added amounts; stock volumes are not pure-solute
+    volumes. These three forms deliberately remain rejected by parse_quantity.
+    Only repetition has a scalar total. ``raw`` retains the source spelling,
+    including range precision. Numeric fields use the parser's float convention.
+    """
+    if not isinstance(raw, str):
+        return {}
+    work = raw.strip()
+    number = r"(\d+(?:\.\d+)?)"
+    unit_token = r"([a-zA-Zµμ]+)"
+    range_match = re.fullmatch(
+        rf"{number}\s*[-–—]\s*{number}\s*{unit_token}", work,
+    )
+    if range_match:
+        low, high = float(range_match[1]), float(range_match[2])
+        unit = _normalize_unit(range_match[3])
+        if unit is None or low > high:
+            return {}
+        base_unit, factor = TO_BASE[unit]
+        return {
+            "kind": "range", "min_value": low, "max_value": high,
+            "unit": unit, "base_min_value": low * factor,
+            "base_max_value": high * factor, "base_unit": base_unit, "raw": raw,
+        }
+
+    fill_match = re.fullmatch(
+        rf"to\s+{number}\s*{unit_token}\s+mark", work, re.IGNORECASE,
+    )
+    if fill_match:
+        unit = _normalize_unit(fill_match[2])
+        if unit is None or TO_BASE[unit][0] != "mL":
+            return {}
+        value = float(fill_match[1])
+        base_unit, factor = TO_BASE[unit]
+        return {
+            "kind": "fill_to", "target_value": value, "unit": unit,
+            "base_target_value": value * factor, "base_unit": base_unit, "raw": raw,
+        }
+
+    # Uppercase M is molarity; lowercase m is not interchangeable with it.
+    stock_match = re.fullmatch(
+        rf"{number}\s*{unit_token}\s+(?i:of)\s+{number}\s*M", work,
+    )
+    if stock_match:
+        unit = _normalize_unit(stock_match[2])
+        if unit is None or TO_BASE[unit][0] != "mL":
+            return {}
+        return {
+            "kind": "stock", "volume_value": float(stock_match[1]),
+            "volume_unit": unit, "concentration_value": float(stock_match[3]),
+            "concentration_unit": "M", "raw": raw,
+        }
+
+    repeated_work = re.sub(r"^(wash|rinse)\s+", "", work, flags=re.IGNORECASE)
+    forward = re.fullmatch(
+        rf"([1-9]\d*)\s*[x×]\s*{number}\s*{unit_token}", repeated_work,
+    )
+    reverse = re.fullmatch(
+        rf"{number}\s*{unit_token}\s*[x×]\s*([1-9]\d*)", repeated_work,
+    )
+    if forward or reverse:
+        parsed = parse_quantity(work)
+        if parsed is None:
+            return {}
+        if forward is not None:
+            amount = float(forward[2])
+        elif reverse is not None:
+            amount = float(reverse[1])
+        else:  # Both patterns are checked before parsing.
+            return {}
+        return {
+            "kind": "repeated", "value": parsed.value, "unit": parsed.unit,
+            "base_value": parsed.base_value, "base_unit": parsed.base_unit,
+            "repetition": parsed.repetition, "per_application_value": amount,
+            "raw": raw,
+        }
+    return {}
 
 
 def _parse_primary_segment(text: str) -> Optional[ParsedQuantity]:
