@@ -17,6 +17,7 @@ import FinalizedProtocol from '@/components/FinalizedProtocol'
 import ScoreCard from '@/components/ScoreCard'
 import ScoringAuditNotice from '@/components/ScoringAuditNotice'
 import QuantityReadings from '@/components/QuantityReadings'
+import ExplorationCards from '@/components/ExplorationCards'
 import ChemistryDataNotice from '@/components/ChemistryDataNotice'
 import DeterministicScoreRecovery from '@/components/DeterministicScoreRecovery'
 import AppShell from '@/components/AppShell'
@@ -205,6 +206,7 @@ export default function AnalysisByIdPage() {
           )}
         </header>
 
+        <ExplorationCards analysis={data.analysis} analysisId={id} />
         <QuantityReadings materials={data.analysis.enrichedChemicals} />
         <ChemistryDataNotice status={data.analysis.chemistryDataStatus} analysisId={id} onProcedureProposalApply={handleProcedureProposalApply} />
         <ScoringAuditNotice analysis={data.analysis} />

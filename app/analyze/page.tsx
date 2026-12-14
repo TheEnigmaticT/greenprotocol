@@ -14,6 +14,7 @@ import ScaleUpProjection from '@/components/ScaleUpProjection'
 import FinalizedProtocol from '@/components/FinalizedProtocol'
 import ScoreCard from '@/components/ScoreCard'
 import QuantityReadings from '@/components/QuantityReadings'
+import ExplorationCards from '@/components/ExplorationCards'
 import ChemistryDataNotice from '@/components/ChemistryDataNotice'
 import DeterministicScoreRecovery from '@/components/DeterministicScoreRecovery'
 import ProtocolInput from '@/components/ProtocolInput'
@@ -227,6 +228,7 @@ function AnalyzePageContent() {
           )}
         </header>
 
+        <ExplorationCards analysis={data.analysis} analysisId={data.id} />
         <QuantityReadings materials={data.analysis.enrichedChemicals} />
         <ChemistryDataNotice status={data.analysis.chemistryDataStatus} analysisId={data.id} onProcedureProposalApply={handleProcedureProposalApply} />
 

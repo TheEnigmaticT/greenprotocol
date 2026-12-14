@@ -592,6 +592,7 @@ interface TalkAboutThisProps {
   buttonStyle?: CSSProperties
   /** Sent automatically, once, when the drawer opens on a new empty conversation. */
   initialMessage?: string
+  suggestedDraft?: string
   onRecommendationDecided?: (receipt: RecommendationDecisionReceipt) => void
   /**
    * Called after the server confirms the scientist's Apply. The parent re-runs the edited text as a
@@ -621,6 +622,7 @@ export function TalkAboutThis({
   title,
   evidenceState,
   initialMessage,
+  suggestedDraft,
   onRecommendationDecided,
   onProcedureProposalApply,
   buttonLabel = 'Ask',
@@ -696,6 +698,7 @@ export function TalkAboutThis({
         setVerificationNotes([])
       }
       focusMessageComposer(messageInputRef)
+      if (suggestedDraft && !newConversation) setDraft(current => current || suggestedDraft)
       setIsOpen(true)
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'We could not open the chat. Please try again.')
