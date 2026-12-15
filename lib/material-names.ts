@@ -26,6 +26,12 @@ const ALIASES: Record<string, string> = {
   acoh: 'acetic acid',
 }
 
+/** Source descriptions retain shorthand after parsed names have been expanded. */
+export function chemicalNameSpellings(name: string): string[] {
+  const canonical = cleanChemicalName(name).toLowerCase()
+  return [name.trim(), ...Object.keys(ALIASES).filter(alias => ALIASES[alias] === canonical)]
+}
+
 function fold(name: string): string {
   return name
     .trim()
@@ -46,7 +52,8 @@ export function cleanChemicalName(raw: string): string {
   }
   name = name.replace(/\s*\((?:aq|conc\.?|concentrated|glacial|cold|hot|warm|anhydrous)\)\s*$/i, '').trim()
   name = name.replace(/\s+glacial\s*$/i, '').trim()
-  if (/^dry\s+/i.test(name) && !/^dry ice$/i.test(fold(raw))) {
+  if (/^dry ice$/i.test(name)) return 'dry ice'
+  if (/^dry\s+/i.test(name)) {
     name = name.replace(/^dry\s+/i, '').trim()
   }
   // Parser sometimes glues catalyst trade names together.
@@ -71,9 +78,8 @@ export function isUnidentifiedClass(name: string): boolean {
 export function isGenericProductPhrase(name: string, role: string): boolean {
   if (isUnidentifiedClass(name)) return false
   if (role.trim().toLowerCase() !== 'product') return false
-  const hasContainer = /\b(solution|mixture|slurry|filtrate|precipitate)\b/i.test(name)
-  const isSpecific = /\b(acid|chloride|bromide|iodide|sulfate|sulphate|nitrate|oxide|hydroxide)\b/i.test(name)
-  return hasContainer && !isSpecific
+  // Delete only wholly generic labels, not named compounds with a physical form.
+  return /^(?:(?:the|a|an|crude|final|resulting|reaction|product|aqueous|organic)\s+)*(?:solution|mixture|slurry|filtrate|precipitate)(?:\s+of\s+(?:the\s+)?(?:crude\s+)?product)?$/i.test(name.trim())
 }
 
 function splitMixture(chemical: ParsedChemical): ParsedChemical[] {

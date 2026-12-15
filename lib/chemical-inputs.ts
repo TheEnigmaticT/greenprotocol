@@ -1,5 +1,6 @@
 import type { AnalysisStep, EnrichedChemical, UnresolvedMaterialDetail, UnresolvedMaterialReason } from '@/lib/types'
 import type { BatchResult, ConvertResult } from '@/lib/chemistry-service'
+import { chemicalNameSpellings } from '@/lib/material-names'
 
 const identity = (name: string) => name.trim().toLowerCase()
 const positive = (value: number | null | undefined) => typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : null
@@ -7,8 +8,9 @@ const positive = (value: number | null | undefined) => typeof value === 'number'
 /** A solution's stated volume is not a measured amount of its neat solute. */
 function solutionVolume(name: string, quantity: string, description: string): boolean {
   if (!/\d\s*(?:mL|L|µL|μL|uL)\b/i.test(quantity)) return false
-  const escaped = name.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-  if (!escaped) return false
+  const spellings = chemicalNameSpellings(name).filter(Boolean)
+  if (!spellings.length) return false
+  const escaped = `(?:${spellings.map(spelling => spelling.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})`
   return new RegExp(`(?:aqueous|aq\\.?)\\s+(?:saturated\\s+)?${escaped}(?=$|[^\\p{L}\\p{N}])|${escaped}\\s+(?:solution|in\\s+water)\\b|solution\\s+of\\s+${escaped}(?=$|[^\\p{L}\\p{N}])`, 'iu').test(description)
 }
 

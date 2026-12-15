@@ -65,6 +65,13 @@ def is_renewable(name: str) -> bool:
     return name.lower().strip() in RENEWABLE_CHEMICALS
 
 
+# Scalar and interval calculations must use the same identity boundary.
+_UNRESOLVED_REFERENCE_STATUSES = frozenset({
+    "candidate", "substance", "indefinite", "unavailable", "queued",
+    "terminal_not_found", "solution",
+})
+
+
 def renewable_percent_bounds(chemicals: list[ChemicalInput]) -> dict:
     """Tight bounds under the existing table classification, not origin evidence.
 
@@ -75,10 +82,7 @@ def renewable_percent_bounds(chemicals: list[ChemicalInput]) -> dict:
     classified = []
     for chemical in chemicals:
         bound = mass_bounds(chemical)
-        if bound is None or chemical.reference_status in {
-            "candidate", "substance", "indefinite", "unavailable", "queued",
-            "terminal_not_found", "solution",
-        }:
+        if bound is None or chemical.reference_status in _UNRESOLVED_REFERENCE_STATUSES:
             return {}
         renewable = is_renewable(preferred_identity_name(chemical.reference_name or chemical.name))
         classified.append((bound, renewable))
@@ -144,6 +148,25 @@ def score_p7(chemicals: list[ChemicalInput]) -> PrincipleScore:
                     "quantity_g."
                 ),
             },
+        )
+
+    missing_identity = [
+        {"chemical": chem.name, "input": "reference_status", "reason": chem.reference_status}
+        for chem in scoreable
+        if chem.reference_status in _UNRESOLVED_REFERENCE_STATUSES
+    ]
+    if missing_identity:
+        return unavailable_score(
+            evaluated_chemicals=scoreable,
+            principle_number=7,
+            principle_name="Use of Renewable Feedstocks",
+            missing_inputs=missing_identity,
+            provenance="unavailable: renewable classification requires resolved evaluated chemical identities",
+            data_sources=["renewable_db"],
+            details={"_summary": (
+                "Renewable feedstock fraction unavailable — one or more "
+                "evaluated chemicals have unresolved reference identities."
+            )},
         )
 
     renewable_mass = 0.0

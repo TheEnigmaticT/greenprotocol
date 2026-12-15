@@ -56,7 +56,10 @@ HEALTH_HAZARD_CODES = {
     "H340": 10, "H341": 7,  # Mutagenicity
     "H350": 10, "H351": 7,  # Carcinogenicity
     "H360": 10, "H361": 7,  # Reproductive toxicity
-    "H360D": 10, "H360F": 10,
+    # Specific routes and reproductive endpoints retain the parent severity.
+    "H350i": 10,
+    "H360D": 10, "H360F": 10, "H360FD": 10, "H360Fd": 10, "H360Df": 10,
+    "H361d": 7, "H361f": 7, "H361fd": 7,
     # Organ toxicity
     "H370": 10, "H371": 7,  # Single exposure
     "H372": 8, "H373": 5,   # Repeated exposure

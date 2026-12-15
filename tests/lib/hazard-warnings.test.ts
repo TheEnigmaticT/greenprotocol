@@ -20,6 +20,17 @@ function enriched(partial: Partial<EnrichedChemical> & Pick<EnrichedChemical, 'n
 }
 
 describe('hazard warnings', () => {
+  it.each(['H350i', 'H360FD', 'H360Df', 'H361fd'])('warns for %s without relying on hazard prose', code => {
+    const cards = buildHazardWarnings({
+      recommendations: [],
+      enrichedChemicals: [enriched({
+        name: 'test reagent',
+        ghs_hazards: [{ code, description: 'See classification', source: 'PubChem' }],
+      })],
+    })
+    expect(cards.map(card => card.cardKind)).toEqual(['warning'])
+  })
+
   it('warns when GHS is serious and no substitute is listed', () => {
     const [card] = buildHazardWarnings({
       recommendations: [],
