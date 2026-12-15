@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { PrincipleScore, DeterministicScores, ScoreProvenance } from '@/lib/types'
-import { describeUnavailableScore } from '@/lib/errors/score-unavailable'
+import PartialFindings from './PartialFindings'
 
 // Canonical provenance labels for UI display
 const PROVENANCE_LABELS: Record<ScoreProvenance, string> = {
@@ -169,11 +169,7 @@ function ScoreBar({ score }: { score: PrincipleScore }) {
 
       {notApplicable && <p className="text-xs italic">{reasoning || methodologyNote || 'Outside the scope of this metric.'}</p>}
       {/* Unavailable explanation */}
-      {isUnavailable && (
-        <p className="text-xs italic mt-0.5" style={{ color: '#A8A29E' }}>
-          {describeUnavailableScore(score.details)}
-        </p>
-      )}
+      {isUnavailable && <PartialFindings score={score} />}
     </div>
   )
 }

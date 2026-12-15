@@ -38,6 +38,7 @@ def score_p1(
     outputs = [c for c in chemicals if normalize_role(c.role) in PRODUCT_ROLES]
     if not inputs:
         return unavailable_score(
+            evaluated_chemicals=inputs,
             principle_number=1, principle_name=principle_name,
             missing_inputs=[{"chemical": "", "input": "input_chemicals", "reason": "no_inputs"}],
             provenance=MASS_PROVENANCE, data_sources=["unit_converter"],
@@ -45,12 +46,14 @@ def score_p1(
     missing = missing_mass_inputs(inputs)
     if missing:
         return unavailable_score(
+            evaluated_chemicals=inputs,
             principle_number=1, principle_name=principle_name, missing_inputs=missing,
             provenance=MASS_PROVENANCE, data_sources=["unit_converter"],
         )
     total_input_g = sum(c.quantity_g for c in inputs)  # type: ignore[misc]
     if len(outputs) > 1:
         return unavailable_score(
+            evaluated_chemicals=inputs,
             principle_number=1, principle_name=principle_name,
             missing_inputs=[{"chemical": c.name, "input": "desired_product_scope", "reason": "multiple_declared_outputs"} for c in outputs],
             provenance="unavailable: identify one desired product and its measured mass; outputs were not silently combined or selected",
@@ -68,6 +71,7 @@ def score_p1(
         confidence = ScoreProvenance.BENCHMARK
     else:
         return unavailable_score(
+            evaluated_chemicals=inputs,
             principle_number=1, principle_name=principle_name,
             missing_inputs=[{"chemical": outputs[0].name if outputs else "desired product", "input": "product_mass_g", "reason": "not_measured"}],
             provenance="unavailable: measured product mass missing; yield and reactant weight do not establish product mass",

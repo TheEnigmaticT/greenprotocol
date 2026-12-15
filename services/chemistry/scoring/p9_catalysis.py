@@ -76,6 +76,7 @@ def score_p9(chemicals: list[ChemicalInput]) -> PrincipleScore:
     missing_mass = missing_mass_inputs(non_excluded)
     if missing_mass:
         return unavailable_score(
+            evaluated_chemicals=non_excluded,
             principle_number=9,
             principle_name="Use of Catalysts",
             missing_inputs=missing_mass,

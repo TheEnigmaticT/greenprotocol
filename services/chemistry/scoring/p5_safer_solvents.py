@@ -125,6 +125,7 @@ def score_p5(chemicals: list[ChemicalInput]) -> PrincipleScore:
     missing_mass = missing_mass_inputs(solvents)
     if missing_mass:
         return unavailable_score(
+            evaluated_chemicals=solvents,
             principle_number=5,
             principle_name="Safer Solvents and Auxiliaries",
             missing_inputs=missing_mass,
@@ -175,6 +176,7 @@ def score_p5(chemicals: list[ChemicalInput]) -> PrincipleScore:
             # A stated solvent without guide evidence cannot disappear from
             # the denominator and make the remaining solvents look safer.
             return unavailable_score(
+                evaluated_chemicals=solvents,
                 principle_number=5,
                 principle_name="Safer Solvents and Auxiliaries",
                 missing_inputs=[{"chemical": chem.name, "input": "chem21_classification", "reason": "unavailable"}],

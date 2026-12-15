@@ -1,5 +1,7 @@
 'use client'
 
+import PartialFindings from './PartialFindings'
+
 import type { PrincipleScore, Recommendation, WasteAnalysis, EnrichedChemical, ScoreProvenance } from '@/lib/types'
 import { buildRecommendationCitationString, formatCitationACS } from '@/lib/citation'
 import { TalkAboutThis } from './TalkAboutThis'
@@ -30,6 +32,7 @@ export const SOURCE_LABELS: Record<string, string> = {
 }
 
 export function humanSource(id: string): string {
+  if (id === 'curated_water_sds') return 'Water SDS screening (classification only, not proof of safety or degradation)'
   return SOURCE_LABELS[id] ?? id
 }
 
@@ -103,6 +106,7 @@ function ScoreBadge({ score, maxScore, confidence }: { score: number; maxScore: 
 
 // Fields that are internal scoring machinery — not meaningful to display
 const SKIP_DETAIL_FIELDS = new Set([
+  'partial_findings',
   'products', 'reactants', 'balance', 'balance_detail', 'warnings',
   'reasoning', 'error', 'methodology_note',
 ])
@@ -246,6 +250,7 @@ export default function PrincipleSection({
               </p>
             </div>
           ) : <ScoreBadge score={score.score} maxScore={score.max_score} confidence={score.confidence} />}
+          <PartialFindings score={score} />
           {score.data_sources.length > 0 && (
             <p className="text-[10px] mt-2" style={{ color: '#A8A29E' }}>
               Sources: {score.data_sources.map(humanSource).join(' · ')}

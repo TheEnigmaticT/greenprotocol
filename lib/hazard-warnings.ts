@@ -7,7 +7,7 @@ import type { EnrichedChemical, Recommendation } from '@/lib/types'
  */
 
 /** Acute / chronic human hazards only. Bare "toxic" matches aquatic phrases and is too noisy. */
-const SERIOUS = /\bH(300|301|310|311|314|318|330|331|340|350|351|360|361|370|372)\b|fatal|carcinogen|mutagen|reproduct|severe skin burn|serious eye damage|explosive/i
+const SERIOUS = /\bH(300|301|310|311|314|318|330|331|340|350i?|351|360(?:F|D|FD|DF)?|361(?:f|d|fd)?|370|372)\b|fatal|carcinogen|mutagen|reproduct|severe skin burn|serious eye damage|explosive/i
 
 /** Everyday auxiliaries: never a warning card by themselves. */
 const SKIP_WARNING = new Set([
@@ -37,7 +37,7 @@ const SKIP_WARNING = new Set([
 function seriousGhs(chem: EnrichedChemical): string | null {
   const hit = (chem.ghs_hazards ?? []).find(item => {
     const code = (item.code ?? '').trim()
-    if (/\bH(300|301|310|311|314|318|330|331|340|350|351|360|361|370|372)\b/i.test(code)) {
+    if (/\bH(300|301|310|311|314|318|330|331|340|350i?|351|360(?:F|D|FD|DF)?|361(?:f|d|fd)?|370|372)\b/i.test(code)) {
       return true
     }
     return SERIOUS.test(item.description ?? '')
