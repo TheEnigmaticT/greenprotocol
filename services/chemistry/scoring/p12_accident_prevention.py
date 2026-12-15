@@ -12,7 +12,10 @@ unresolved reference status is treated as missing evidence — the principle
 returns an explicit unavailable score rather than grading the remaining
 subset or collapsing the absent chemical into a verified-zero hazard. The
 missing-evidence contract is shared with P3/P4/P10 through
-``input_honesty.missing_hcodes_inputs``. Non-empty codes whose contents do
+``hazard_evidence.missing_hcodes_inputs``, wrapping the shared honesty gate.
+Verified pure water has a method-specific cited nonclassification exception.
+This is a GHS proxy, not proof of process safety or biodegradability.
+Non-empty codes whose contents do
 not match the evaluated physical hazard class still support a real score
 of 0.
 """
@@ -20,9 +23,10 @@ of 0.
 from scoring.input_honesty import (
     GHS_PROVENANCE,
     MASS_PROVENANCE,
-    missing_hcodes_inputs,
     missing_mass_inputs,
-    unavailable_score,
+)
+from scoring.hazard_evidence import (
+    missing_hcodes_inputs, unavailable_score, evidence_details, evidence_sources,
 )
 from scoring.models import ChemicalInput, PrincipleScore, ScoreProvenance
 from ghs import score_physical_hazard
@@ -42,9 +46,9 @@ def score_p12(
         return PrincipleScore(
             principle_number=12,
             principle_name="Inherently Safer Chemistry for Accident Prevention",
-            score=0.0, normalized=0.0,
-            details={"note": "No chemicals to evaluate"},
-            confidence=ScoreProvenance.CALCULATED,
+            score=-1.0, normalized=-1.0,
+            details={"_summary": "No chemicals to evaluate.", "note": "No chemicals to evaluate"},
+            confidence=ScoreProvenance.UNAVAILABLE,
             data_sources=["pubchem_ghs"],
         )
 
@@ -52,6 +56,8 @@ def score_p12(
     missing_haz = missing_hcodes_inputs(chemicals, hcodes_map)
     if missing_haz:
         return unavailable_score(
+            evaluated_chemicals=chemicals,
+            hcodes_map=hcodes_map,
             principle_number=12,
             principle_name="Inherently Safer Chemistry for Accident Prevention",
             missing_inputs=missing_haz,
@@ -73,6 +79,8 @@ def score_p12(
     missing_mass = missing_mass_inputs(chemicals)
     if missing_mass:
         return unavailable_score(
+            evaluated_chemicals=chemicals,
+            hcodes_map=hcodes_map,
             principle_number=12,
             principle_name="Inherently Safer Chemistry for Accident Prevention",
             missing_inputs=missing_mass,
@@ -93,10 +101,9 @@ def score_p12(
     chem_details: list[dict] = []
 
     for chem in chemicals:
-        # Both checks above guarantee the key is present with a non-empty list
-        # and quantity_g is a finite positive number.
-        codes = hcodes_map[chem.name]
-        assert len(codes) > 0, "hcodes must be non-empty here"
+        # Empty codes require curated water evidence; mass must still be
+        # finite and positive for every occurrence.
+        codes = hcodes_map.get(chem.name, [])
         phys_score = score_physical_hazard(codes)
         mass_g = chem.quantity_g  # type: ignore[assignment]  # verified finite positive
 
@@ -122,10 +129,11 @@ def score_p12(
         score=score,
         normalized=round(score / 10.0, 4),
         details={
+            **evidence_details(chemicals, hcodes_map, 12),
             "total_mass_g": round(total_mass_g, 2),
             "chemicals": chem_details,
         },
         chemicals_flagged=flagged,
-        data_sources=["pubchem_ghs"],
+        data_sources=evidence_sources(chemicals, hcodes_map),
         confidence=ScoreProvenance.CALCULATED,
     )

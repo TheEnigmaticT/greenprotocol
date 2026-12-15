@@ -8,7 +8,8 @@ Score: 0 (no health hazards) to 10 (severe CMR chemicals in large qty)
 
 Packet A: this module no longer fabricates a 10g/chemical fallback when
 masses are missing, and an empty list from ``hcodes_map.get(name, [])``
-no longer collapses 'no hazard evidence' into 'verified safe'. If any
+no longer collapses 'no hazard evidence' into nonclassification. A narrowly
+verified water SDS record can support zero in this GHS proxy, not safety. If any
 evaluated chemical is missing either declared mass or hazard evidence,
 the principle returns an explicit unavailable score.
 """
@@ -16,9 +17,10 @@ the principle returns an explicit unavailable score.
 from scoring.input_honesty import (
     GHS_PROVENANCE,
     MASS_PROVENANCE,
-    missing_hcodes_inputs,
     missing_mass_inputs,
-    unavailable_score,
+)
+from scoring.hazard_evidence import (
+    missing_hcodes_inputs, unavailable_score, evidence_details, evidence_sources,
 )
 from scoring.models import ChemicalInput, PrincipleScore, ScoreProvenance
 from ghs import score_health_hazard, is_cmr
@@ -48,6 +50,8 @@ def score_p3(
     missing_haz = missing_hcodes_inputs(chemicals, hcodes_map)
     if missing_haz:
         return unavailable_score(
+            evaluated_chemicals=chemicals,
+            hcodes_map=hcodes_map,
             principle_number=3,
             principle_name="Less Hazardous Chemical Syntheses",
             missing_inputs=missing_haz,
@@ -68,6 +72,8 @@ def score_p3(
     missing_mass = missing_mass_inputs(chemicals)
     if missing_mass:
         return unavailable_score(
+            evaluated_chemicals=chemicals,
+            hcodes_map=hcodes_map,
             principle_number=3,
             principle_name="Less Hazardous Chemical Syntheses",
             missing_inputs=missing_mass,
@@ -87,8 +93,8 @@ def score_p3(
     chem_details: list[dict] = []
 
     for chem in chemicals:
-        # Honest: every chemical is now guaranteed to be in hcodes_map.
-        codes = hcodes_map[chem.name]
+        # The gate permits empty codes only with curated water evidence.
+        codes = hcodes_map.get(chem.name, [])
         health_score = score_health_hazard(codes)
         cmr = is_cmr(codes)
 
@@ -123,6 +129,7 @@ def score_p3(
         score=score,
         normalized=round(score / 10.0, 4),
         details={
+            **evidence_details(chemicals, hcodes_map, 3),
             "_summary": (
                 f"{len(chem_details)} chemical(s) evaluated totalling {round(total_mass_g, 1):.0f} g; "
                 f"{sum(1 for d in chem_details if d['is_cmr'])} CMR substance(s) flagged."
@@ -132,6 +139,6 @@ def score_p3(
             "cmr_chemicals_count": sum(1 for d in chem_details if d["is_cmr"]),
         },
         chemicals_flagged=flagged,
-        data_sources=["pubchem_ghs"],
+        data_sources=evidence_sources(chemicals, hcodes_map),
         confidence=ScoreProvenance.CALCULATED,
     )

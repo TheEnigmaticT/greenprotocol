@@ -31,6 +31,32 @@ def _normalize(text: str) -> str:
     return " ".join(text.lower().split()).strip(". \n")
 
 
+def has_demonstrated_synthesis(steps: list[dict], classifications: list[dict]) -> bool:
+    """Require positive synthetic evidence before penalizing all-concession routes.
+
+    Physical handling alone cannot establish a synthetic ideality denominator.
+    Protection/FGI/redox remain synthetic even when no step is ideal. Explicit
+    reaction instructions also retain the existing scoring path; generic
+    preparation, dissolution and depolymerization are not proof of synthesis.
+    Source hazard prose and parser reagent/process-use labels are not evidence.
+    """
+    synthetic_types = {
+        "construction", "strategic_redox", "concession_protection",
+        "concession_fgi", "concession_redox",
+    }
+    if any(c.get("classification") in synthetic_types for c in classifications):
+        return True
+    # Only affirmative operation-leading instructions, not source hazard text
+    # or a mention of a reaction inside an otherwise physical instruction.
+    reaction_instruction = re.compile(
+        r"^(?:oxidize|oxidise|synthesize|synthesise|esterify|acylate|"
+        r"alkylate|hydrogenate|deprotect|polymerize|polymerise)\b",
+        re.IGNORECASE,
+    )
+    return any(reaction_instruction.match(_normalize(s.get("description", "")))
+               for s in steps)
+
+
 def is_non_synthetic_preparation(steps: list[dict], protocol_text: str) -> bool:
     """Require complete physical steps, known aqueous materials and source scope.
 

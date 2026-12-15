@@ -38,7 +38,9 @@ Score: 0 (100% ideal, no concessions) to 10 (0% ideal, all concessions)
 """
 
 from scoring.models import PrincipleScore, ScoreProvenance
-from scoring.preparation_applicability import is_non_synthetic_preparation
+from scoring.preparation_applicability import (
+    has_demonstrated_synthesis, is_non_synthetic_preparation,
+)
 from llm_client import call_llm
 import json
 import re
@@ -170,6 +172,28 @@ async def score_p8(
                      "llm_called": metadata.get("llm_called")},
             confidence=ScoreProvenance.UNAVAILABLE,
             data_sources=[],
+        )
+
+    if not has_demonstrated_synthesis(steps, classifications):
+        return PrincipleScore(
+            principle_number=8,
+            principle_name="Reduce Derivatives (Baran Ideality)",
+            score=-1.0, normalized=-1.0,
+            confidence=ScoreProvenance.UNAVAILABLE,
+            details={
+                "reason_code": "no_demonstrated_synthesis",
+                "error": "Synthetic transformations were not established for Baran ideality.",
+                "reasoning": (
+                    "Only workup or other non-productive operations were classified. "
+                    "These do not demonstrate a synthetic route or justify 0% ideality. "
+                    "Non-synthetic preparation is not established confidently enough "
+                    "to mark the principle not applicable."
+                ),
+                "methodology": "baran_ideality",
+                "llm_called": metadata.get("llm_called", False),
+                "step_classifications": classifications,
+            },
+            data_sources=["protocol_steps", "protocol_text", "ai_assessment"],
         )
 
     # Count by category
