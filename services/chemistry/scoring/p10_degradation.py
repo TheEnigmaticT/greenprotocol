@@ -47,9 +47,9 @@ def score_p10(
         return PrincipleScore(
             principle_number=10,
             principle_name="Design for Degradation",
-            score=0.0, normalized=0.0,
-            details={"note": "No chemicals to evaluate"},
-            confidence=ScoreProvenance.CALCULATED,
+            score=-1.0, normalized=-1.0,
+            details={"_summary": "No chemicals to evaluate.", "note": "No chemicals to evaluate"},
+            confidence=ScoreProvenance.UNAVAILABLE,
             data_sources=["pubchem_ghs"],
         )
 

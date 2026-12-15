@@ -46,9 +46,9 @@ def score_p12(
         return PrincipleScore(
             principle_number=12,
             principle_name="Inherently Safer Chemistry for Accident Prevention",
-            score=0.0, normalized=0.0,
-            details={"note": "No chemicals to evaluate"},
-            confidence=ScoreProvenance.CALCULATED,
+            score=-1.0, normalized=-1.0,
+            details={"_summary": "No chemicals to evaluate.", "note": "No chemicals to evaluate"},
+            confidence=ScoreProvenance.UNAVAILABLE,
             data_sources=["pubchem_ghs"],
         )
 
