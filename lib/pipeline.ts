@@ -295,7 +295,9 @@ async function parseProtocol(protocolText: string, context?: CallContext): Promi
     throw new AnalysisError('analysis_incomplete', 'Protocol parsing returned no usable steps')
   }
 
-  result.steps = normalizeParsedMaterials(result.steps)
+  const materialWarnings: string[] = []
+  result.steps = normalizeParsedMaterials(result.steps, materialWarnings)
+  if (materialWarnings.length) result.inputWarnings = materialWarnings
 
   if (process.env.GCAI_ENGINE_CANDIDATE === '1') {
     const grounded = groundDeclaredProducts(result.steps, protocolText)
@@ -304,7 +306,7 @@ async function parseProtocol(protocolText: string, context?: CallContext): Promi
       throw new AnalysisError('ambiguous_formulations', 'The procedure contains ambiguous or parallel formulation quantities. Submit one formulation at a time with its own material amounts; no combined score was calculated.')
     }
     result.steps = validated.steps
-    result.inputWarnings = [...grounded.warnings, ...validated.warnings]
+    result.inputWarnings = [...materialWarnings, ...grounded.warnings, ...validated.warnings]
     for (const step of result.steps) {
       step.conditions ??= { temperature: null, duration: null, atmosphere: null }
       for (const chemical of step.chemicals) {

@@ -90,7 +90,8 @@ function splitMixture(chemical: ParsedChemical): ParsedChemical[] {
   // Keep stereo labels intact: L-(+)-tartaric acid is not a mixture.
   if (/\([+\-±]\)/.test(name)) return [chemical]
   // Split only on slash or a spaced plus, never on the + inside (+).
-  const parts = name.split(/\s*\/\s*|\s+\+\s+/).map(part => part.trim()).filter(Boolean)
+  // A slash inside LC/MS grade is not a mixture delimiter. Keep other slashes.
+  const parts = name.split(/(?!(?<=\bLC)\/MS(?:\s+|-)grade\b)\/|\s+\+\s+/i).map(part => part.trim()).filter(Boolean)
   if (parts.length < 2 || parts.length > 3) return [chemical]
   if (parts.some(part => part.length < 2 || part.length > 40)) return [chemical]
   return parts.map((part, index) => ({
@@ -114,7 +115,10 @@ const RESERVED_WATER = new RegExp(String.raw`^(?:reserve|remove)\s+(?:\d+(?:\.\d
 const RETURNED_WATER = new RegExp(String.raw`^(?:return\s+(?:the\s+)?(?:reserved|removed)\s+${WATER_NAME}|add\s+(?:the\s+)?(?:reserved|removed)\s+${WATER_NAME}\s+back)(?:\s+to\s+(?:the\s+)?(?:flask|vessel|mixture))?[.!]?$`, 'i')
 const RESTORED_WATER = new RegExp(String.raw`^Bring\s+(?:volume\s+back\s+to\s+mark|solution\s+volume\s+to\s+(?:the\s+)?\d+(?:\.\d+)?\s*(?:mL|L)\s+mark\s+from\s+step\s+#\d+)\s+by\s+adding\s+${WATER_NAME}\s+saved\s+from\s+step\s+#(\d+)[.!]?$`, 'i')
 
-export function normalizeParsedMaterials(steps: AnalysisStep[]): AnalysisStep[] {
+// Match the entire label: numerical locants and named stock solutions are materials.
+const MEASUREMENT_ONLY = /^(?:\d+(?:\.\d+)?|\.\d+)\s*(?:[kmunμµ]?(?:g|mol|l)(?:\s*\/\s*[munμµ]?(?:l|g))?|[munμµ]?M|ppm|%(?:\s*[wv]\s*\/\s*[wv])?)(?:\s+(?:aqueous\s+)?(?:solution|soln\.?))?$/iu
+
+export function normalizeParsedMaterials(steps: AnalysisStep[], warnings?: string[]): AnalysisStep[] {
   let reservedWaterStep: number | null = null
   return steps.map(step => {
     const description = step.description.trim()
@@ -130,6 +134,10 @@ export function normalizeParsedMaterials(steps: AnalysisStep[]): AnalysisStep[] 
       ...step,
       chemicals: step.chemicals.flatMap(chemical => {
         if ((reservedWaterOnly || returnedWaterOnly) && WATER_MATERIAL.test(cleanChemicalName(chemical.name))) return []
+        if (MEASUREMENT_ONLY.test(chemical.name.trim()) || MEASUREMENT_ONLY.test(cleanChemicalName(chemical.name))) {
+          warnings?.push(`Step ${step.stepNumber}: “${chemical.name}” gives a measurement without a material name. Check the source; this entry was excluded from scoring.`)
+          return []
+        }
         if (isTestMaterial(chemical.name) || isFilterEquipment(chemical.name)) return []
         if (isGenericProductPhrase(chemical.name, chemical.role)) return []
         const cleaned = { ...chemical, name: cleanChemicalName(chemical.name) }

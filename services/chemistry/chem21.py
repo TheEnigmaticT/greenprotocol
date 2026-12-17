@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from identity import preferred_identity_name
 from solvent_evidence_schema import normalize_identity
 from solvent_evidence_store import get_store
 
@@ -70,6 +71,7 @@ class SolventEntry:
 
 
 def _evidence_row(name: str) -> dict | None:
+    name = preferred_identity_name(name)
     store = get_store()
     row = store.lookup_chem21(name)
     if row is not None:

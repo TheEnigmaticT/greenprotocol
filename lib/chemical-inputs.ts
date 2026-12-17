@@ -57,8 +57,10 @@ export function prepareChemicalInputs(steps: AnalysisStep[], batch: BatchResult 
       remaining.delete(matching[0])
     }
     const lookup = classifyUnresolvedReason(conversion)
+    // A recognized solute in a solution is not an undefined-composition material.
+    // Keep the conservative fallback when the solute lookup was not usable.
     const reason = lookup !== 'solution' && solutionVolume(chemical.name, quantity, step.description)
-      ? 'indefinite' : lookup
+      ? lookup === null ? 'solution' : 'indefinite' : lookup
     const stock = reason === 'solution'
     const indefinite = reason === 'indefinite'
     const substanceOnly = reason === 'substance' || reason === 'candidate'
@@ -74,7 +76,7 @@ export function prepareChemicalInputs(steps: AnalysisStep[], batch: BatchResult 
       material_evidence: conversion?.material_evidence,
     } : {}
     if (reason) unresolvedDetails.push({ name: chemical.name, reason, stepNumber: step.stepNumber, role: chemical.role, ...materialContext })
-    const referenceStatus = substanceOnly ? reason : indefinite ? 'indefinite' : unavailable ? conversion?.reference_status ?? 'unavailable' : 'available'
+    const referenceStatus = stock ? 'solution' : substanceOnly ? reason : indefinite ? 'indefinite' : unavailable ? conversion?.reference_status ?? 'unavailable' : 'available'
     // Material records cannot supply a neat-compound density or molar amount.
     const measuredMass = /^\s*\d+(?:\.\d+)?\s*(?:kg|g|mg|[µμu]g)\s*$/i.test(quantity)
     const kg = quantity && !stock && !indefinite && (!substanceOnly || measuredMass) ? positive(conversion?.quantity_kg) ?? (substanceOnly && positive(conversion?.quantity_g) !== null ? conversion!.quantity_g! / 1000 : null) : null

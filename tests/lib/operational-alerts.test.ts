@@ -32,6 +32,25 @@ describe('formatAnalysisAlert', () => {
     expect(message).not.toContain('protocol text')
   })
 
+  it('reports incomplete chemistry coverage separately from errors using counts only', () => {
+    const message = formatAnalysisAlert({
+      status: 'completed', analysisName: null, analysisId: 'analysis-1', analysisRunId: 'run-1',
+      userEmail: null, protocolInputTokens: null, processingMilliseconds: 1000,
+      generatedOutputTokens: 10, errorMessages: [],
+      chemistryCoverage: {
+        status: 'incomplete', unresolvedCount: 2, indefiniteCount: 1,
+        assessedPrinciples: 8, totalPrinciples: 12, unavailablePrinciples: 3,
+      },
+    })
+    expect(message).toContain('*Analysis complete*')
+    expect(message).toContain('• Chemistry coverage: incomplete')
+    expect(message).toContain('• Unresolved materials: 2')
+    expect(message).toContain('• Indefinite materials: 1')
+    expect(message).toContain('• Assessed principles: 8/12')
+    expect(message).toContain('• Unavailable principles: 3')
+    expect(message).toContain('• Errors:\nNone')
+  })
+
   it('makes failed runs explicit and retains error messages', () => {
     const message = formatAnalysisAlert({
       status: 'failed',

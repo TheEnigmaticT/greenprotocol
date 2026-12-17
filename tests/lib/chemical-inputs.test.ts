@@ -42,8 +42,9 @@ describe('occurrence-local scoring inputs', () => {
       { ...conversion('15 mL', .03255), chemical_name: 'NaCl' },
     ] })
     expect(result.scoreChemicals[0].quantity_g).toBeCloseTo(13.53)
-    expect(result.scoreChemicals[1]).toMatchObject({ quantity_g: null, quantity_mol: null, reference_status: 'indefinite' })
-    expect(result.indefiniteChemicals.has('NaCl')).toBe(true)
+    expect(result.scoreChemicals[1]).toMatchObject({ quantity_g: null, quantity_mol: null, reference_status: 'solution' })
+    expect(result.unresolvedChemicals.has('NaCl')).toBe(true)
+    expect(result.indefiniteChemicals.has('NaCl')).toBe(false)
   })
 
   it('never copies model-estimated mass into a missing conversion occurrence', () => {

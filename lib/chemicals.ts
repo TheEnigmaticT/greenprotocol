@@ -316,7 +316,7 @@ export const CHEMICALS: ChemicalData[] = [
   {
     cas: '7732-18-5',
     name: 'Water',
-    synonyms: ['H2O', 'deionized water', 'DI water', 'distilled water'],
+    synonyms: ['H2O', 'H₂O', 'deionized water', 'DI water', 'distilled water', 'ultrapure water', 'ultra-pure water', 'ultra pure water', 'RODI water', 'RO/DI water', 'Milli-Q water', 'purified water', 'double distilled water'],
     molecularWeight: 18.015,
     densityKgPerL: 1.0,
     co2ePerKg: 0.001,
@@ -1300,6 +1300,8 @@ export function findChemical(name: string): ChemicalData | undefined {
   }
 
   return CHEMICALS.find((c) => {
+    // Water is also part of names for distinct materials (e.g. heavy water).
+    if (c.cas === '7732-18-5') return false
     const cName = c.name.toLowerCase()
     if (fuzzyContains(lower, cName) || fuzzyContains(cName, lower)) return true
     return c.synonyms.some((s) => {

@@ -15,7 +15,33 @@ function step(chemicals: ParsedChemical[]): AnalysisStep[] {
   }]
 }
 
+import { findChemical } from '@/lib/chemicals'
+
 describe('material names', () => {
+  it.each(['LC/MS grade MeOH', 'MeCN (LC/MS grade)', 'water, LC/MS-grade'])('retains %s including its quantity', name => {
+    const source = chem(name, 'solvent', '3 mL')
+    expect(normalizeParsedMaterials(step([source]))[0].chemicals).toEqual([source])
+  })
+
+  it('still splits a mixture containing a grade slash', () => {
+    const [result] = normalizeParsedMaterials(step([chem('LC/MS grade MeOH/water')]))
+    expect(result.chemicals.map(c => c.name)).toEqual(['LC/MS grade MeOH', 'water'])
+  })
+  it.each(['10 mg/mL solution', '0.5 M', '3 μg / L', '5 mL', '20% w/v', '10 mmol/L'])('flags unnamed measurements: %s', name => {
+    const warnings: string[] = []
+    const named = [chem('hemin', 'reagent', '5 mL of a 10 mM solution'), chem('water', 'solvent'), chem('ultrapure water', 'workup'), chem('1,2-dichloroethane')]
+    const [result] = normalizeParsedMaterials(step([...named, chem(name)]), warnings)
+    expect(result.chemicals).toEqual(named)
+    expect(warnings[0]).toContain('Step 1')
+    expect(warnings[0]).toContain(name)
+  })
+
+  it('recognizes subscript water without treating heavy water as ordinary water', () => {
+    expect(findChemical('H₂O')?.cas).toBe('7732-18-5')
+    expect(findChemical('ultrapure water')?.cas).toBe('7732-18-5')
+    expect(findChemical('heavy water')).toBeUndefined()
+  })
+
   it.each(['RODI', 'RODI water', 'RO/DI water'])('preserves the original rinse name %s as one occurrence', name => {
     const rinse = { ...chem(name, 'workup'), processUse: 'wash' as const }
     expect(normalizeParsedMaterials(step([rinse]))[0].chemicals).toEqual([rinse])

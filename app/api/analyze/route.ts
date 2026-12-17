@@ -7,7 +7,7 @@ import { AnalysisResult, ImpactDelta, ProgressEvent } from '@/lib/types'
 import { analyzeProtocol, NotChemistryError } from '@/lib/pipeline'
 import { getAnalysisMetadata } from '@/lib/version'
 import { buildCanonicalScoringSnapshot, protocolFingerprint } from '@/lib/scoring-snapshot'
-import { notifyAnalysis } from '@/lib/operational-alerts'
+import { notifyAnalysis, type AnalysisAlert } from '@/lib/operational-alerts'
 import { isCandidateEngineSelected } from '@/lib/model-runtime'
 import { hasUnlimitedAnalyses } from '@/lib/analysis-entitlements'
 import Anthropic from '@anthropic-ai/sdk'
@@ -149,6 +149,8 @@ export async function POST(request: Request) {
     let analysisRunCompleted = false
     let analysisName: string | null = null
     let analysisId: string | null = null
+    let chemistryCoverage: AnalysisAlert['chemistryCoverage']
+    let inputWarningCount: number | undefined
     const pipelineErrors: string[] = []
     try {
       console.log(`[pipeline ${elapsed()}s] starting analyzeProtocol`)
@@ -227,6 +229,28 @@ export async function POST(request: Request) {
 
       analysisRunCompleted = true
 
+      // Coverage is a completion outcome, not a pipeline error. Only aggregate
+      // metadata belongs in alerts; never include material names or explanations.
+      const chemistryStatus = analysisResult.chemistryDataStatus
+      const scoreCoverage = analysisResult.deterministicScores?.coverage
+      const unresolvedCount = chemistryStatus?.unresolvedChemicals.length ?? null
+      const indefiniteCount = chemistryStatus ? (chemistryStatus.indefiniteChemicals?.length ?? 0) : null
+      const incomplete = chemistryStatus?.pending
+        || chemistryStatus?.deterministicScoringAvailable === false
+        || (unresolvedCount ?? 0) > 0
+        || (indefiniteCount ?? 0) > 0
+        || scoreCoverage?.partial
+        || (scoreCoverage?.unavailable ?? 0) > 0
+      chemistryCoverage = {
+        status: incomplete ? 'incomplete' : chemistryStatus && scoreCoverage ? 'complete' : 'unavailable',
+        unresolvedCount,
+        indefiniteCount,
+        assessedPrinciples: scoreCoverage?.assessed ?? null,
+        totalPrinciples: scoreCoverage?.total ?? null,
+        unavailablePrinciples: scoreCoverage?.unavailable ?? null,
+      }
+      inputWarningCount = analysisResult.inputWarnings?.length || undefined
+
       send({
         type: 'result',
         data: {
@@ -275,6 +299,7 @@ export async function POST(request: Request) {
           processingMilliseconds: Date.now() - t0,
           generatedOutputTokens: (traces || []).reduce((total, trace) => total + (trace.output_tokens || 0), 0),
           errorMessages: [...new Set(pipelineErrors)],
+          ...(analysisRunCompleted ? { chemistryCoverage, ...(inputWarningCount ? { inputWarningCount } : {}) } : {}),
         })
       }
       clearInterval(heartbeat)

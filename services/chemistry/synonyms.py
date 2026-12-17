@@ -1,5 +1,7 @@
 """Common chemical abbreviations and synonyms used in lab protocols."""
 
+import re
+
 # Maps common abbreviations to PubChem-resolvable names
 CHEMICAL_SYNONYMS: dict[str, str] = {
     # Solvents
@@ -34,6 +36,26 @@ CHEMICAL_SYNONYMS: dict[str, str] = {
     "ccl4": "Carbon tetrachloride",
     "water": "Water",
     "h2o": "Water",
+    "h₂o": "Water",
+    "ultrapure water": "Water",
+    "ultra-pure water": "Water",
+    "ultra pure water": "Water",
+    "water (ultrapure)": "Water",
+    "water, ultrapure": "Water",
+    "double-distilled water": "Water",
+    "deionised water": "Water",
+    "milli-q": "Water",
+    "milli q water": "Water",
+    "dh2o": "Water",
+    "type 1 water": "Water",
+    "distilled water": "Water",
+    "double distilled water": "Water",
+    "ddh2o": "Water",
+    "purified water": "Water",
+    "milliq water": "Water",
+    "type i water": "Water",
+    "type ii water": "Water",
+    "type iii water": "Water",
     "deionized water": "Water",
     "di water": "Water",
     "rodi water": "Water",
@@ -97,9 +119,41 @@ CHEMICAL_SYNONYMS: dict[str, str] = {
 }
 
 
+# Grade removal is deliberately bounded to these solvent identities, not all
+# reagents or arbitrary material names. No purity, isotope or additive stripping.
+_GRADE_SOLVENTS = frozenset({
+    "Water", "Acetonitrile", "Methanol", "Ethanol", "Acetone",
+    "N,N-Dimethylformamide", "Dichloromethane", "Tetrahydrofuran",
+    "Diethyl ether", "Dimethyl sulfoxide", "1,4-Dioxane", "Toluene",
+    "Hexane", "Pentane", "Ethyl acetate", "N-Methyl-2-pyrrolidone",
+    "N,N-Dimethylacetamide", "Isopropanol", "1-Butanol", "Chloroform",
+    "Carbon tetrachloride",
+})
+_SOLVENT_LABELS = {value.casefold(): value for value in _GRADE_SOLVENTS}
+_SOLVENT_LABELS.update({
+    key: value for key, value in CHEMICAL_SYNONYMS.items() if value in _GRADE_SOLVENTS
+})
+_GRADE = r"(?:hplc|lc[-/]ms|acs|analytical|reagent|spectroscopic)(?:\s+|-)grade"
+_GRADE_LABELS = tuple(re.compile(pattern, re.IGNORECASE) for pattern in (
+    rf"{_GRADE}\s+(?P<solvent>.+)",
+    rf"(?P<solvent>.+?)(?:,\s*|\s+){_GRADE}",
+    rf"(?P<solvent>.+?)\s+\({_GRADE}\)",
+))
+
+
 def resolve_synonym(name: str) -> str:
-    """Resolve a chemical abbreviation to its canonical name.
-    
-    Returns the canonical name if found, otherwise returns the original name.
+    """Resolve exact aliases and anchored grades of explicitly known solvents.
+
+    The caller retains the original label for display/provenance. Unknown or
+    modified labels are returned unchanged, never reduced by substring search.
     """
-    return CHEMICAL_SYNONYMS.get(name.lower().strip(), name)
+    key = name.casefold().strip()
+    if key in CHEMICAL_SYNONYMS:
+        return CHEMICAL_SYNONYMS[key]
+    for pattern in _GRADE_LABELS:
+        match = pattern.fullmatch(key)
+        if match:
+            canonical = _SOLVENT_LABELS.get(match["solvent"].strip())
+            if canonical:
+                return canonical
+    return name

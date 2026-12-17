@@ -45,9 +45,24 @@ def split_combined_alias_labels(name: str) -> tuple[str, str] | tuple[()]:
     return (primary, alternate) if primary and alternate else ()
 
 
+def _equivalent_alias_labels(name: str) -> tuple[str, ...]:
+    """Split only corroborating aliases, never discard an unknown modifier.
+
+    E.g. ``water (ethanol mixture)`` and ``heavy water (water)`` must not
+    inherit the properties/hazards of one convenient half of the label.
+    """
+    labels = split_combined_alias_labels(name)
+    if not labels:
+        return ()
+    identities = tuple(resolve_synonym(label).casefold().strip() for label in labels)
+    if identities[0] == identities[1] and identities[0] in _KNOWN_CANONICAL_NAMES:
+        return labels
+    return ()
+
+
 def exact_identity_candidates(name: str) -> tuple[str, ...]:
     """Return cache lookup candidates derived only from exact known labels."""
-    labels = (name.strip(), *split_combined_alias_labels(name))
+    labels = (name.strip(), *_equivalent_alias_labels(name))
     candidates: list[str] = []
     seen: set[str] = set()
     for label in labels:
@@ -69,7 +84,7 @@ def preferred_identity_name(name: str) -> str:
     if name.casefold().strip() in _KNOWN_CANONICAL_NAMES:
         return direct
 
-    for label in split_combined_alias_labels(name):
+    for label in _equivalent_alias_labels(name):
         canonical = resolve_synonym(label)
         if (
             canonical.casefold().strip() != label.casefold().strip()
