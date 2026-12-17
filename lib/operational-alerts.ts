@@ -10,6 +10,15 @@ export type AnalysisAlert = {
   processingMilliseconds: number
   generatedOutputTokens: number
   errorMessages: string[]
+  chemistryCoverage?: {
+    status: 'complete' | 'incomplete' | 'unavailable'
+    unresolvedCount: number | null
+    indefiniteCount: number | null
+    assessedPrinciples: number | null
+    totalPrinciples: number | null
+    unavailablePrinciples: number | null
+  }
+  inputWarningCount?: number
 }
 
 type SlackResponse = {
@@ -78,6 +87,14 @@ export function formatAnalysisAlert(alert: AnalysisAlert): string {
     `• Protocol input tokens: ${display(alert.protocolInputTokens)}`,
     `• Time to process: ${duration(alert.processingMilliseconds)}`,
     `• Generated output tokens: ${alert.generatedOutputTokens}`,
+    ...(alert.chemistryCoverage ? [
+      `• Chemistry coverage: ${alert.chemistryCoverage.status}`,
+      `• Unresolved materials: ${display(alert.chemistryCoverage.unresolvedCount)}`,
+      `• Indefinite materials: ${display(alert.chemistryCoverage.indefiniteCount)}`,
+      `• Assessed principles: ${display(alert.chemistryCoverage.assessedPrinciples)}/${display(alert.chemistryCoverage.totalPrinciples)}`,
+      `• Unavailable principles: ${display(alert.chemistryCoverage.unavailablePrinciples)}`,
+    ] : []),
+    ...(alert.inputWarningCount ? [`• Input warnings: ${alert.inputWarningCount}`] : []),
     `• Errors:\n${errors}`,
   ].join('\n')
 }

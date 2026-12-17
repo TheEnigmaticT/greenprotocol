@@ -33,9 +33,10 @@ describe('A: alias-expanded solution volumes', () => {
     ['aqueous sodium hydroxide', 'Add 10 mL aqueous sodium hydroxide.'],
   ])('withholds neat amounts for %s in %s', (name, description) => {
     const result = prepare(name, description)
-    expect(result.scoreChemicals[0]).toMatchObject({ quantity_kg: null, quantity_g: null, quantity_mol: null, reference_status: 'indefinite' })
+    expect(result.scoreChemicals[0]).toMatchObject({ quantity_kg: null, quantity_g: null, quantity_mol: null, reference_status: 'solution' })
     expect(result.enrichedChemicals[0].quantityKg).toBeNull()
-    expect(result.indefiniteChemicals.has(cleanChemicalName(name))).toBe(true)
+    expect(result.unresolvedChemicals.has(cleanChemicalName(name))).toBe(true)
+    expect(result.indefiniteChemicals.size).toBe(0)
   })
   it('preserves measured solute mass', () => {
     expect(prepare('NaOH', 'Add 10 g NaOH to make aqueous NaOH.', '10 g').scoreChemicals[0].quantity_kg).toBe(0.0213)

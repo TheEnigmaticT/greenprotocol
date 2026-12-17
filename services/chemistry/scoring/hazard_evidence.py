@@ -6,8 +6,8 @@ The curated record is substance evidence, not a supplier/lot verification.
 from scoring.input_honesty import missing_hcodes_inputs as _missing_hcodes_inputs
 from scoring.input_honesty import unavailable_score as _unavailable_score
 from scoring.models import ChemicalInput
+from identity import preferred_identity_name
 
-_WATER_NAMES = frozenset({"water", "rodi water", "deionized water", "distilled water", "purified water"})
 _LIMITATIONS = (
     "GHS classification proxy only; not proof of safety, biodegradability, "
     "persistence, purity, or safe reaction conditions. Does not cover mixtures, "
@@ -20,8 +20,8 @@ def verified_water(chemical: ChemicalInput, hcodes_map: dict[str, list[str]]) ->
     return (
         chemical.reference_status == "available"
         and chemical.reference_smiles == "O"
-        and chemical.name.strip().casefold() in _WATER_NAMES
-        and (chemical.reference_name or "").strip().casefold() in _WATER_NAMES
+        and preferred_identity_name(chemical.name).casefold().strip() == "water"
+        and preferred_identity_name(chemical.reference_name or "").casefold().strip() == "water"
         and bool(chemical.reference_provenance and chemical.reference_provenance.strip())
         and not chemical.reference_hcodes
         and not hcodes_map.get(chemical.name)
